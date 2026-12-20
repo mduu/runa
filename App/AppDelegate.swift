@@ -48,10 +48,12 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
             guard model.isLibraryStarted else { return }
             await model.library.refreshAll()
             model.findFinishedWorktrees()
+            if NSApp.isActive { model.setAutoFetch(true) }
         }
     }
 
     func applicationDidResignActive(_ notification: Notification) {
+        model.setAutoFetch(false)
         Task { await model.flushAll() }
     }
 

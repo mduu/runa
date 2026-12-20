@@ -102,7 +102,7 @@ The first goal is **one person's workflow**. Team features are not planned.
 - **Commit…**: a sheet with the changed files, the changed Markdown files ticked, everything else listed but not ticked; the changes of the selected file; a message, which Claude can draft on a click. Runa commits exactly the ticked files.
 - **Pull**: `git pull --rebase`. If the working copy has other changes, Runa says so and offers to commit first or to pull with autostash; it never stashes silently. If the rebase stops on a conflict, Runa shows the state and offers *Abort Rebase* and *Open in Terminal*.
 - **Push**: to the upstream branch; a new branch of a worktree is published on the first push. Never forced.
-- All three are **clicks**. Runa does not fetch, pull, commit or push by itself.
+- All three are **clicks**. Runa does not pull, commit or push by itself. It only looks for new commits on the servers (`git fetch`), and the user can switch that off.
 
 ### 5.7 Files
 - **New file**, also in a **new folder**, **rename**, **move** by dragging within a folder, **move to the Trash**.

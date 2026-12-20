@@ -7,6 +7,8 @@ import SwiftUI
 
 struct SettingsView: View {
     let worktrees: WorktreesModel
+    /// The setting for the servers changed.
+    let updateAutoFetch: () -> Void
     @AppStorage(AppSettings.claudeModel) private var claudeModel = ClaudeModels.standard
     @AppStorage(AppSettings.writingModel) private var writingModel = ClaudeModels.writing
     @AppStorage(AppSettings.claudeLanguage) private var claudeLanguage = ""
@@ -17,6 +19,7 @@ struct SettingsView: View {
     @AppStorage(AppSettings.columnWidth) private var columnWidth = AppSettings.defaultColumnWidth
     @State private var defaultApp = DefaultApp()
     @AppStorage(UpdateModel.automaticKey) private var looksForUpdates = true
+    @AppStorage(AppSettings.autoFetch) private var fetchesByItself = true
     @AppStorage(TerminalPreferences.fontSizeKey) private var terminalFontSize = TerminalPreferences.defaultFontSize
     @AppStorage(TerminalPreferences.leftOptionIsMetaKey) private var leftOptionIsMeta = false
 
@@ -31,6 +34,7 @@ struct SettingsView: View {
         .frame(width: 520, height: 420)
         .containerBackground(RunaColor.surfacePrimary, for: .window)
         .onChange(of: appearance) { _, value in value.apply() }
+        .onChange(of: fetchesByItself) { updateAutoFetch() }
     }
 
     private func pane(@ViewBuilder _ content: () -> some View) -> some View {
@@ -64,6 +68,11 @@ struct SettingsView: View {
         }
         Section {
             Toggle("Look for updates once a day", isOn: $looksForUpdates)
+        }
+        Section {
+            Toggle("Look for new commits on the servers", isOn: $fetchesByItself)
+        } footer: {
+            Text("At the start and every 15 minutes while you use Runa. You pull and push yourself.")
         }
     }
 

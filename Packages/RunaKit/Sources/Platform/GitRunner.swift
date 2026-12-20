@@ -29,9 +29,11 @@ public struct GitRunner: Sendable {
 
     /// A call that changes something.
     @discardableResult
-    public func write(_ arguments: [String], in directory: URL) async throws -> String {
+    public func write(_ arguments: [String], in directory: URL, environment: [String: String] = [:]) async throws
+        -> String
+    {
         // No editor can open from here: a rebase keeps the messages it has.
-        try await run(arguments, in: directory, environment: ["GIT_EDITOR": "true"])
+        try await run(arguments, in: directory, environment: environment.merging(["GIT_EDITOR": "true"]) { $1 })
     }
 
     private func run(_ arguments: [String], in directory: URL, environment: [String: String]) async throws -> String {

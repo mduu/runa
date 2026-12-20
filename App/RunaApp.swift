@@ -52,6 +52,8 @@ struct RunaApp: App {
 
         AboutWindow(checkForUpdates: delegate.model.checkForUpdates)
 
-        Settings { SettingsView(worktrees: delegate.model.worktrees) }
+        Settings {
+            SettingsView(worktrees: delegate.model.worktrees, updateAutoFetch: { delegate.model.setAutoFetch(true) })
+        }
     }
 }

@@ -36,7 +36,7 @@ capture() { # name light|dark arguments…
   before=" $({ pgrep -x Runa || true; } | tr '\n' ' ') "
   # Pairs first: after a lone flag, a value would count as a file to open.
   open -n -a "$APP" --env RUNA_SUPPORT_DIRECTORY="$DEMO/support" --args -appearance "$mode" \
-    -updates.automaticChecks NO -ApplePersistenceIgnoreState YES -terminal.shell "$DEMO/shell" "$@"
+    -updates.automaticChecks NO -git.autoFetch NO -ApplePersistenceIgnoreState YES -terminal.shell "$DEMO/shell" "$@"
   for try in $(seq 100); do
     for PID in $(pgrep -x Runa || true); do case "$before" in *" $PID "*) PID="" ;; *) break ;; esac; done
     [ -n "$PID" ] && break

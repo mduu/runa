@@ -202,7 +202,7 @@ The user is in control (2026-12-20, decision by the product owner):
 Git without an open document (2026-12-20, on request of the product owner):
 
 - **A repository has a page.** The other way, a document of one repository with git buttons for a different one, would hide where a commit goes.
-- **Fetch on a click**, for one repository or all. An automatic fetch contradicts product rule 4 and is a decision of the product owner.
+- **Fetch on a click**, for one repository or all. Then the product owner also wanted it without a click: at the start and every 15 minutes, as the one exception to product rule 4.
 
 Pull requests (2026-12-20, on request of the product owner):
 

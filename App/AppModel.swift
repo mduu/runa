@@ -28,6 +28,10 @@ final class AppModel: DocumentWindow {
     let diagrams = MermaidRenderer()
     let updates = UpdateModel.live()
 
+    @ObservationIgnored var autoFetch: Task<Void, Never>?
+    @ObservationIgnored var lastAutoFetch: Date?
+    /// Changes after each look at the servers that nobody asked for, so that the views read the time again.
+    var lastLookCount = 0
     /// The working copy of the last document or page.
     var chosenRoot: URL?
     var isQuickOpenPresented = false
@@ -88,19 +92,6 @@ final class AppModel: DocumentWindow {
         /// The files to tick, `nil` for every Markdown file.
         var only: Set<String>?
         var id: String { url.path }
-    }
-
-    /// A name to ask for: a new file or a rename.
-    enum FileRequest: Identifiable {
-        case create(root: URL, directory: String)
-        case rename(DocumentID)
-
-        var id: String {
-            switch self {
-            case .create(let root, let directory): "create:\(root.path)/\(directory)"
-            case .rename(let document): "rename:\(document.url.path)"
-            }
-        }
     }
 
     init(defaults: UserDefaults = .standard) {
@@ -166,6 +157,7 @@ final class AppModel: DocumentWindow {
             libraryStart = Task {
                 await library.refreshAll()
                 findFinishedWorktrees()
+                setAutoFetch(NSApp.isActive)
             }
         }
         await libraryStart?.value

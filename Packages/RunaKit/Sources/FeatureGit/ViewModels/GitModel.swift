@@ -39,6 +39,7 @@ public final class GitModel {
     @ObservationIgnored public var onRefusedPush: ((URL, String) -> Void)?
     @ObservationIgnored private var task: Task<Bool, Never>?
     @ObservationIgnored private var doneTimer: Task<Void, Never>?
+    @ObservationIgnored private var quiet: Task<Void, Never>?
 
     public init(service: GitService = GitService()) {
         self.service = service
@@ -79,6 +80,7 @@ public final class GitModel {
     public func fetchAll(_ roots: [URL]) async {
         guard running == nil, !roots.isEmpty else { return }
         begin(.fetch)
+        await stopQuietFetch()
         let service = service
         var failed: [String] = []
         let task = Task { () -> Bool in
@@ -115,8 +117,27 @@ public final class GitModel {
         }
     }
 
+    /// Asks the servers without a click. It blocks nothing and shows no error: the time of the last look tells if it
+    /// worked. An action of the user stops it.
+    public func fetchQuietly(_ roots: [URL]) async {
+        guard running == nil, quiet == nil else { return }
+        let service = service
+        let task = Task {
+            for root in roots where !Task.isCancelled { try? await service.fetch(in: root, isQuiet: true) }
+        }
+        quiet = task
+        await task.value
+        quiet = nil
+    }
+
+    /// Two fetches in one repository would lock each other out.
+    private func stopQuietFetch() async {
+        quiet?.cancel()
+        await quiet?.value
+    }
+
     /// When Runa or the user last asked the server.
-    public func lastFetch(of root: URL) async -> Date? { await service.lastFetch(in: root) }
+    public func lastLook(of root: URL) async -> ServerLook { await service.lastLook(in: root) }
 
     public func abortRebase(_ root: URL) async {
         await run(.abort, in: root) { try await $0.abortRebase(in: root) }
@@ -154,6 +175,7 @@ public final class GitModel {
     ) async -> Bool {
         guard running == nil else { return false }
         begin(action)
+        await stopQuietFetch()
         await beforeAction()
         let service = service
         let task = Task { () -> Bool in

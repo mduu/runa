@@ -16,6 +16,7 @@ enum AppSettings {
     static let changeTargets = "worktrees.changeTargets"
     static let mainBranchRules = "worktrees.mainBranchRules"
     static let refusingRepositories = "worktrees.refusingRepositories"
+    static let autoFetch = "git.autoFetch"
     static let pullRequests = "git.pullRequests"
     static let recentDocuments = "recentDocuments"
 

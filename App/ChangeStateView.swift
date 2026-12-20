@@ -124,7 +124,7 @@ struct ChangeSteps: View {
     let model: AppModel
     let state: ChangeState
     let close: () -> Void
-    @State private var lastFetch: Date?
+    @State private var look = ServerLook.never
 
     var body: some View {
         VStack(alignment: .leading, spacing: 14) {
@@ -148,8 +148,12 @@ struct ChangeSteps: View {
             lastLook.font(.callout).foregroundStyle(.secondary)
             Text("Runa commits, pushes and merges nothing by itself.").font(.callout).foregroundStyle(.secondary)
         }
-        .task(id: LoadKey(root: model.currentRoot, status: model.currentStatus, running: model.git.running)) {
-            lastFetch = if let root = model.currentRoot { await model.git.lastFetch(of: root) } else { nil }
+        .task(
+            id: LoadKey(
+                root: model.currentRoot, status: model.currentStatus, running: model.git.running,
+                looks: model.lastLookCount)
+        ) {
+            if let root = model.currentRoot { look = await model.git.lastLook(of: root) }
         }
     }
 
@@ -157,6 +161,7 @@ struct ChangeSteps: View {
         let root: URL?
         let status: RepositoryStatus?
         let running: GitModel.Action?
+        let looks: Int
     }
 
     private var saved: LocalizedStringKey {
@@ -187,10 +192,13 @@ struct ChangeSteps: View {
 
     /// New commits of others show only after a look at the server.
     private var lastLook: Text {
-        if let lastFetch {
-            Text("Last look at the server: \(lastFetch, format: .relative(presentation: .named))")
-        } else {
-            Text("Runa did not look at the server yet.")
+        switch look {
+        case .never: Text("Runa did not look at the server yet.")
+        case .worked(let date): Text("Last look at the server: \(date, format: .relative(presentation: .named))")
+        case .failed(let date):
+            Text(
+                "The server did not answer \(date, format: .relative(presentation: .named)). New commits can be missing."
+            )
         }
     }
 

@@ -68,20 +68,28 @@ public struct GitService: RepositoryStatusProviding {
     }
 
     /// Reads the state of the server. Branches and files of the user stay as they are.
-    public func fetch(in root: URL) async throws {
-        try await git.write(["fetch", "--quiet"], in: root)
+    /// - Parameter isQuiet: nobody asked for it, so nothing may ask the user for a password.
+    public func fetch(in root: URL, isQuiet: Bool = false) async throws {
+        guard try await !git.read(["remote"], in: root).isEmpty else { return }
+        try await git.write(
+            ["fetch", "--quiet"] + (isQuiet ? ["--no-auto-maintenance"] : []), in: root,
+            environment: isQuiet ? ["SSH_ASKPASS_REQUIRE": "never", "GCM_INTERACTIVE": "never"] : [:])
     }
 
     /// git writes `FETCH_HEAD` with each fetch and pull, in the folder of the worktree.
-    func lastFetch(in root: URL) async -> Date? {
+    func lastLook(in root: URL) async -> ServerLook {
         guard
             let output = try? await git.read(
                 ["rev-parse", "--path-format=absolute", "--git-dir", "--git-common-dir"], in: root)
-        else { return nil }
-        return output.split(separator: "\n").compactMap { folder in
-            let path = String(folder) + "/FETCH_HEAD"
-            return try? FileManager.default.attributesOfItem(atPath: path)[.modificationDate] as? Date
-        }.max()
+        else { return .never }
+        return .newest(
+            Set(output.split(separator: "\n")).compactMap { folder in
+                let path = String(folder) + "/FETCH_HEAD"
+                guard let facts = try? FileManager.default.attributesOfItem(atPath: path),
+                    let date = facts[.modificationDate] as? Date, let size = facts[.size] as? Int
+                else { return nil }
+                return (date, size)
+            })
     }
 
     /// What a push would leave behind without a word. `nil`: nothing that Runa knows.
