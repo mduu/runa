@@ -318,7 +318,11 @@ Everything Claude wrote carries the AI accent; everything the user tells Claude 
 - **Tabs**: each shows repository and worktree. `+` opens a tab in the current worktree; the arrow beside it lists the other worktrees and *Claude Code Here*.
 - **Follows nothing by itself**: a tab stays where it was started when the document or worktree changes. A quiet hint in the tab bar offers *New Tab in `<current worktree>`* when the open document lies elsewhere.
 - **Paths** printed in the terminal: a ⌘-click opens Markdown in Runa, at the line if there is one (`specs/ux.md:12`). Finder shows each other file. A bare name such as `README.md` works too, but has no underline.
-- **↗** opens the tab's folder in the external terminal app.
+- **↗** opens the tab's folder in the external terminal app. The settings have the shell, the size, the Option key and the external app, also one that is not in the list.
+- **⌘F** searches the terminal while it has the keyboard, else the document.
+- **Claude after a restart**: a tab with Claude Code comes back when Runa starts. It shows its folder with `Continue` (`claude --continue`) and `Close`. No process runs before that click. The window of a single file forgets its tabs.
+- **Claude waits**: the tab gets a dot. If a different app is in front, macOS shows a notification with the name of the folder. A click opens the tab.
+- The panel opens 400 pt high: Claude Code leaves out status lines in a lower one.
 - The terminal keeps the keyboard while it has the focus: Runa's single-purpose shortcuts (⌘K, ⌃`) still work, text shortcuts go to the shell.
 
 ## 17. Accessibility

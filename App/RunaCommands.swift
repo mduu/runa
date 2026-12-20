@@ -1,5 +1,6 @@
 import AppKit
 import FeatureEditor
+import FeatureTerminal
 import SwiftUI
 
 /// The menus. Shortcuts only repeat what is visible as a control.
@@ -32,7 +33,10 @@ struct RunaCommands: Commands {
             .keyboardShortcut("r", modifiers: [.shift, .command]).disabled(!hasDocument)
         }
         CommandGroup(after: .textEditing) {
-            Button("Find…") { window.document.isFindPresented.toggle() }.keyboardShortcut("f").disabled(!hasDocument)
+            Button("Find…") {
+                if !TerminalFind.showIfFocused(), hasDocument { window.document.isFindPresented.toggle() }
+            }
+            .keyboardShortcut("f").disabled(!hasDocument && !window.terminal.isPresented)
             Button("Search in All Folders") { inMainWindow { model.search.isPresented.toggle() } }
                 .keyboardShortcut("f", modifiers: [.shift, .command])
         }

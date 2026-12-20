@@ -104,7 +104,7 @@ final class AppModel: DocumentWindow {
         library = LibraryModel(worktreeLister: GitWorktreeLister(), statusProvider: service)
         document = DocumentModel(mode: defaults.bool(forKey: AppSettings.openInSource) ? .source : .live)
         git = GitModel(service: service)
-        terminal = TerminalModel()
+        terminal = TerminalModel(memory: AppSupport.directory)
         recent = Self.decode([DocumentID].self, defaults.data(forKey: AppSettings.recentDocuments)) ?? []
         wire()
     }
@@ -132,6 +132,7 @@ final class AppModel: DocumentWindow {
             self.isQuitting = isSaved
             return isSaved
         }
+        TerminalNotifier.shared.watch(terminal) { [weak self] in self?.windows.main() }
         wireWorktrees()
         wireClaude()
         wireProtected()

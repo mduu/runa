@@ -13,7 +13,7 @@ struct FileScreen: View {
     @Environment(\.dismiss) private var dismiss
     @AppStorage(AppSettings.fontSize) private var fontSize = AppSettings.defaultFontSize
     @AppStorage(AppSettings.columnWidth) private var columnWidth = AppSettings.defaultColumnWidth
-    @AppStorage("terminal.height") private var terminalHeight = 360.0
+    @AppStorage("terminal.height") private var terminalHeight = TerminalPreferences.defaultHeight
 
     var body: some View {
         VStack(spacing: 0) {

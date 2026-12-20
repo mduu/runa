@@ -35,4 +35,4 @@ closeup worktrees v main:4,96,274,674
 closeup page v page:456,176,648,444
 closeup pullrequest v pullrequest:340,195,600,428
 closeup open v quickopen:324,104,626,418
-closeup terminal v terminal:281,463,780,126
+closeup terminal v terminal:281,423,780,126

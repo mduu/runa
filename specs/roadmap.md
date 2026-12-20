@@ -208,3 +208,5 @@ Pull requests (2026-12-20, on request of the product owner):
 
 - **Created with the user's `gh`**, as Claude runs with the user's CLI: no credentials in Runa. GitHub only.
 - **The draft by Claude needs a click**, as for commit messages (product rule 13).
+
+Terminal like Sylvra's (2026-12-20, on request of the product owner): find, Claude tabs after a restart, a notification, all settings and the height of 400 pt. Not taken over: the custom tools and the panel with all commands.

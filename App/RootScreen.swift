@@ -15,7 +15,7 @@ struct RootScreen: View {
     @Bindable var model: AppModel
     @AppStorage(AppSettings.fontSize) private var fontSize = AppSettings.defaultFontSize
     @AppStorage(AppSettings.columnWidth) private var columnWidth = AppSettings.defaultColumnWidth
-    @AppStorage("terminal.height") private var terminalHeight = 360.0
+    @AppStorage("terminal.height") private var terminalHeight = TerminalPreferences.defaultHeight
 
     var body: some View {
         NavigationSplitView {

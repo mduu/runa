@@ -31,7 +31,8 @@ public enum RunaColor {
     public static let userAccentStart = dynamic(light: 0x2BB673, dark: 0x5ED89A)
     public static let userAccentEnd = dynamic(light: 0x17A2B8, dark: 0x4CC9D9)
 
-    public static let terminalBackground = dynamic(light: 0x0C2327, dark: 0x07171A)
+    public static let terminalBackground = dynamic(
+        light: TerminalPalette.backgrounds[0], dark: TerminalPalette.backgrounds[1])
     public static let terminalForeground = dynamic(light: 0xE2F1F2, dark: 0xD5E6E8)
     public static let terminalSelection = dynamic(light: 0x1B4F57, dark: 0x1B4F57)
 
@@ -79,6 +80,9 @@ public enum TerminalPalette {
         0x1F_3A40, 0xF2_8B82, 0x7F_D6A0, 0xF2_C97A, 0x7F_B8F0, 0xC9_A6F2, 0x7C_CAD1, 0xD5_E6E8,
         0x7D_9AA0, 0xFF_A8A0, 0xA3_E9BD, 0xFF_DDA0, 0xA8_D0FF, 0xDD_C4FF, 0xA5_E6EC, 0xFF_FFFF,
     ]
+
+    /// The backgrounds for the contrast test: `RunaColor.terminalBackground` in light and dark.
+    static let backgrounds: [UInt32] = [0x0C_2327, 0x07_171A]
 
     /// The channels of a colour in 0…255.
     public static func components(_ color: UInt32) -> Components {

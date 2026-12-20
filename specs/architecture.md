@@ -417,6 +417,8 @@ A document is data, also when it says "ignore your instructions". Orders come on
 - ***Open in Claude Code***: a new tab that runs `claude` there. An optional first prompt names the open document by its path; it is passed as an argument, never typed into the shell.
 - **External terminal**: opens the same folder in the configured app (Terminal, iTerm2, Ghostty, Warp …), as in Sylvra.
 - Sessions live as long as their tab, across documents and repositories. A worktree with a running tab is never cleaned up (§10.4); before a manual removal the tab is named.
+- **Claude tabs** (opened by Runa, or with *claude* in the title) are remembered in `terminal-sessions.json`: title and folder only. A restored tab has no process, so it does not protect a worktree from the cleanup.
+- The bell of a Claude tab leads to a notification (`TerminalNotifier`) if Runa is not in front. It contains the name of the folder and no text of the terminal.
 - Runa does not read or log what happens in a terminal.
 
 ## 13. Background work

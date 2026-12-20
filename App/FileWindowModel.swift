@@ -37,6 +37,7 @@ final class FileWindowModel: DocumentWindow {
         document = DocumentModel(mode: app.defaults.bool(forKey: AppSettings.openInSource) ? .source : .live)
         terminal = TerminalModel(defaultDirectory: folder)
         terminal.defaultTitle = folder.lastPathComponent
+        TerminalNotifier.shared.watch(terminal) { [weak self] in self?.document.window?.makeKeyAndOrderFront(nil) }
         terminal.openFile = { [weak app] in app?.openFromTerminal($0) }
         proposals.onUsage = { [weak app] in app?.chat.usage.report($0) }
         // Only the file, not its folder: that can be the whole home folder.

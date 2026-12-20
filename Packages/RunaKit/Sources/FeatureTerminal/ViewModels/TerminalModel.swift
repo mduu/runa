@@ -24,10 +24,14 @@ public final class TerminalModel {
     public var isPresented = false {
         didSet { clearAttention() }
     }
-    public private(set) var sessions: [TerminalSession] = []
+    public private(set) var sessions: [TerminalSession] = [] {
+        didSet { saveClaudeSessions() }
+    }
     public var selectedID: TerminalSession.ID? {
         didSet { clearAttention() }
     }
+    /// A tab that is not in view rang the bell.
+    @ObservationIgnored public var onAttention: ((TerminalSession, _ appIsActive: Bool) -> Void)?
     /// Working directory of new tabs without an explicit directory (the current worktree or home).
     public var defaultDirectory: URL
     /// Title of new tabs without an explicit title.
@@ -41,18 +45,29 @@ public final class TerminalModel {
     @ObservationIgnored let host: any TerminalProcessHosting
     @ObservationIgnored private let opener: any ExternalTerminalOpening
     @ObservationIgnored private let defaults: UserDefaults
+    /// `nil`: this panel forgets its tabs.
+    @ObservationIgnored private let claudeSessions: JSONStore<[SavedClaudeSession]>?
 
+    /// - Parameter memory: the folder in which Runa remembers the tabs with Claude Code. Only one panel may use it.
     public init(
         defaultDirectory: URL = FileManager.default.homeDirectoryForCurrentUser,
         host: (any TerminalProcessHosting)? = nil,
         opener: any ExternalTerminalOpening = ExternalTerminalLauncher(),
-        defaults: UserDefaults = .standard
+        defaults: UserDefaults = .standard, memory: URL? = nil
     ) {
         self.defaultDirectory = defaultDirectory
         defaultTitle = (defaultDirectory.path as NSString).abbreviatingWithTildeInPath
         self.host = host ?? TerminalViewStore()
         self.opener = opener
         self.defaults = defaults
+        claudeSessions = memory.map { JSONStore(name: "terminal-sessions.json", directory: $0) }
+        sessions = (claudeSessions?.load() ?? []).map { saved in
+            var session = TerminalSession(title: saved.title, directory: saved.directory, isClaude: true)
+            session.isRestored = true
+            session.hasExited = true
+            return session
+        }
+        selectedID = sessions.first?.id
     }
 
     public var selectedSession: TerminalSession? {
@@ -95,10 +110,11 @@ public final class TerminalModel {
     /// Opens and selects a new tab (and shows the panel). `command` runs first, then an interactive shell.
     @discardableResult
     public func openTab(
-        title: String? = nil, directory: URL? = nil, command: String? = nil
+        title: String? = nil, directory: URL? = nil, command: String? = nil, isClaude: Bool = false
     ) -> TerminalSession.ID {
         let session = TerminalSession(
-            title: title ?? defaultTitle, directory: directory ?? defaultDirectory, command: command)
+            title: title ?? defaultTitle, directory: directory ?? defaultDirectory, command: command,
+            isClaude: isClaude)
         sessions.append(session)
         selectedID = session.id
         isPresented = true
@@ -132,18 +148,28 @@ public final class TerminalModel {
         if selectedSession == nil { selectedID = sessions.first?.id }
     }
 
+    /// Shows one tab.
+    public func reveal(_ id: TerminalSession.ID) {
+        guard sessions.contains(where: { $0.id == id }) else { return }
+        selectedID = id
+        isPresented = true
+    }
+
     func updateTitle(_ title: String, of id: TerminalSession.ID) {
         let trimmed = title.trimmingCharacters(in: .whitespaces)
         guard !trimmed.isEmpty, let index = sessions.firstIndex(where: { $0.id == id }) else { return }
         sessions[index].title = trimmed
+        // Claude Code names its tab. So Runa also remembers a `claude` that the user started by hand.
+        if trimmed.localizedCaseInsensitiveContains("claude") { sessions[index].isClaude = true }
     }
 
-    /// The bell of a session: a dot on its tab unless the user looks at it.
+    /// The bell of a session: a dot on its tab unless the user looks at it, and the app knows.
     func ringBell(_ id: TerminalSession.ID, appIsActive: Bool) {
         guard let index = sessions.firstIndex(where: { $0.id == id }) else { return }
         let inView = isPresented && selectedID == id && appIsActive
         guard !inView else { return }
         sessions[index].needsAttention = true
+        onAttention?(sessions[index], appIsActive)
     }
 
     /// The tab in view needs no dot.
@@ -164,9 +190,37 @@ public final class TerminalModel {
 
     /// Runs the user's `claude` in a new tab. The path of a document is quoted for the shell.
     public func openClaude(in directory: URL, document: String? = nil) {
-        let name = "'" + (ExecutableLocator.locate("claude")?.path ?? "claude") + "'"
         let prompt = document.map { " " + Self.quoted("@" + $0 + " ") } ?? ""
-        openTab(title: "Claude · " + directory.lastPathComponent, directory: directory, command: name + prompt)
+        openTab(
+            title: "Claude · " + directory.lastPathComponent, directory: directory,
+            command: Self.claude + prompt, isClaude: true)
+    }
+
+    /// Continues the last conversation in the folder of a tab from before the last start, in the place of the tab.
+    public func resume(_ id: TerminalSession.ID) {
+        guard let index = sessions.firstIndex(where: { $0.id == id }), sessions[index].isRestored else { return }
+        let old = sessions[index]
+        guard FileManager.default.fileExists(atPath: old.directory.path) else {
+            errorMessage = String(localized: "The folder of this session is gone: \(old.directory.path)")
+            return
+        }
+        let session = TerminalSession(
+            title: old.title, directory: old.directory, command: Self.claude + " --continue", isClaude: true)
+        sessions[index] = session
+        reveal(session.id)
+    }
+
+    private static var claude: String { quoted(ExecutableLocator.locate("claude")?.path ?? "claude") }
+
+    private func saveClaudeSessions() {
+        guard let claudeSessions else { return }
+        let saved = sessions.filter(\.isClaude).map { SavedClaudeSession(title: $0.title, directory: $0.directory) }
+        guard saved != (claudeSessions.load() ?? []) else { return }
+        do {
+            try claudeSessions.save(saved)
+        } catch {
+            RunaLog.logger("terminal").error("Saving failed: \(error.localizedDescription, privacy: .public)")
+        }
     }
 
     /// `'…'` for the shell. A `'` inside becomes `'\\''`.

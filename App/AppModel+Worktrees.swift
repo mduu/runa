@@ -46,7 +46,8 @@ extension AppModel {
 
     /// A terminal tab or an order of Runa's runs there.
     func hasSession(in root: URL) -> Bool {
-        !sessions(in: root).isEmpty || chat.running?.root.path == root.path
+        let running = Set(terminal.sessions.filter { !$0.isRestored }.map(\.id))
+        return sessions(in: root).contains(where: running.contains) || chat.running?.root.path == root.path
     }
 
     /// Runa never calls a worktree finished while this is true.

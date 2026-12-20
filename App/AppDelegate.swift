@@ -11,6 +11,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         // A write to a terminal whose process ended must not end the app.
         signal(SIGPIPE, SIG_IGN)
         updateMenusBeforeShortcuts()
+        TerminalNotifier.shared.start()
         NotificationCenter.default.addObserver(
             self, selector: #selector(windowCameToFront), name: NSWindow.didBecomeMainNotification, object: nil)
         let stored = UserDefaults.standard.string(forKey: AppSettings.appearance) ?? ""
@@ -43,6 +44,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
     }
 
     func applicationDidBecomeActive(_ notification: Notification) {
+        TerminalNotifier.shared.clear()
         Task {
             await model.checkAllDisks()
             guard model.isLibraryStarted else { return }

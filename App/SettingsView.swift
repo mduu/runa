@@ -20,8 +20,6 @@ struct SettingsView: View {
     @State private var defaultApp = DefaultApp()
     @AppStorage(UpdateModel.automaticKey) private var looksForUpdates = true
     @AppStorage(AppSettings.autoFetch) private var fetchesByItself = true
-    @AppStorage(TerminalPreferences.fontSizeKey) private var terminalFontSize = TerminalPreferences.defaultFontSize
-    @AppStorage(TerminalPreferences.leftOptionIsMetaKey) private var leftOptionIsMeta = false
 
     var body: some View {
         TabView {
@@ -29,7 +27,7 @@ struct SettingsView: View {
             Tab("Text", systemImage: "textformat") { pane { text } }
             Tab("Claude", systemImage: "sparkles") { pane { claude } }
             Tab("Worktrees", systemImage: "arrow.triangle.branch") { pane { worktreeList } }
-            Tab("Terminal", systemImage: "terminal") { pane { terminal } }
+            Tab("Terminal", systemImage: "terminal") { pane { TerminalSettingsView() } }
         }
         .frame(width: 520, height: 420)
         .containerBackground(RunaColor.surfacePrimary, for: .window)
@@ -108,12 +106,5 @@ struct SettingsView: View {
                 look: { Task { await worktrees.findFinished(isRequested: true, includesKept: true) } },
                 remove: { Task { await worktrees.removeFinished(worktrees.finished) } })
         }
-    }
-
-    @ViewBuilder private var terminal: some View {
-        LabeledContent("Size") {
-            Stepper("\(Int(terminalFontSize)) pt", value: $terminalFontSize, in: TerminalPreferences.fontSizes)
-        }
-        Toggle("Use the left Option key as Meta", isOn: $leftOptionIsMeta)
     }
 }
