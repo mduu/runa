@@ -9,6 +9,20 @@ struct ChangeTargetPolicyTests {
     @Test(arguments: [
         (Situation(origin: .typing, place: .defaultBranch, hasSession: true), ChangeTarget.here),
         (Situation(origin: .writingTool, place: .defaultBranch, preference: .alwaysWorktree), .here),
+        (Situation(origin: .typing, place: .defaultBranch, isProtected: true), .newWorktree),
+        (Situation(origin: .typing, place: .defaultBranch, concernedFilesChanged: true, isProtected: true), .here),
+        (Situation(origin: .typing, place: .featureBranch, isProtected: true), .here),
+        (Situation(origin: .typing, place: .linkedWorktree, isProtected: true), .here),
+        (Situation(origin: .writingTool, place: .defaultBranch, isProtected: true), .here),
+        (
+            Situation(
+                origin: .order, place: .defaultBranch, touchesOnlyOpenDocument: true, preference: .alwaysHere,
+                isProtected: true), .newWorktree
+        ),
+        (
+            Situation(origin: .order, place: .defaultBranch, concernedFilesChanged: true, isProtected: true),
+            .ask(.concernedFiles)
+        ),
         (Situation(origin: .order, place: .linkedWorktree), .here),
         (Situation(origin: .order, place: .linkedWorktree, concernedFilesChanged: true), .here),
         (Situation(origin: .order, place: .linkedWorktree, hasSession: true), .ask(.session)),

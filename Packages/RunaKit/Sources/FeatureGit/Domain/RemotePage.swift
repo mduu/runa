@@ -2,6 +2,16 @@ import Foundation
 
 /// The web page of a remote.
 public enum RemotePage {
+    /// The page that opens a pull request for a branch. Only for GitHub.
+    public static func pullRequest(on page: URL, from branch: String, to base: String) -> URL? {
+        guard page.host()?.lowercased() == "github.com",
+            var parts = URLComponents(url: page, resolvingAgainstBaseURL: false)
+        else { return nil }
+        parts.path += "/compare/\(base)...\(branch)"
+        parts.queryItems = [URLQueryItem(name: "expand", value: "1")]
+        return parts.url
+    }
+
     /// `git@github.com:a/b.git`, `ssh://git@github.com/a/b` and `https://token@github.com/a/b.git` all lead to
     /// `https://github.com/a/b`. Credentials in the address never get into the page. `nil` for a local path.
     public static func url(for remote: String) -> URL? {

@@ -39,6 +39,8 @@ final class AppModel: DocumentWindow {
     var bringPlan: BringPlan?
     /// Where changes of a worktree arrived a moment ago.
     var arrival: Arrival?
+    /// Branches of the worktrees that Runa removed, until the user closes the message.
+    var tidied: [String] = []
     var comparison: Comparison?
     var draft = ChatDraft()
     var orderChoice: ChangeTarget?
@@ -46,6 +48,18 @@ final class AppModel: DocumentWindow {
     var isPreparingOrder = false
     var preferences: [String: ChangeTargetPreference]
     var defaultBranches: [String: String] = [:]
+    /// If the default branch takes direct changes, for each repository.
+    var mainRules: [String: MainBranchRule]
+    /// Repositories whose server refused a push to the default branch.
+    var refusingRepositories: Set<String>
+    /// Repositories whose history says that changes come through pull requests.
+    var pullRequestRepositories: [String: Bool] = [:]
+    @ObservationIgnored var editingWorktrees: [String: URL] = [:]
+    /// Repositories in which the user wants to stay on the default branch, until Runa quits.
+    @ObservationIgnored var stayingRepositories: Set<String> = []
+    var protectedQuestion: ProtectedQuestion?
+    @ObservationIgnored var protectedAnswer: CheckedContinuation<ProtectedAnswer, Never>?
+    @ObservationIgnored var isQuitting = false
     var errorMessage: String?
 
     fileprivate(set) var recent: [DocumentID] = []
@@ -84,6 +98,8 @@ final class AppModel: DocumentWindow {
     init(defaults: UserDefaults = .standard) {
         self.defaults = defaults
         preferences = Self.loadPreferences(defaults)
+        mainRules = Self.loadMainRules(defaults)
+        refusingRepositories = Set(defaults.stringArray(forKey: AppSettings.refusingRepositories) ?? [])
         let service = GitService()
         library = LibraryModel(worktreeLister: GitWorktreeLister(), statusProvider: service)
         document = DocumentModel(mode: defaults.bool(forKey: AppSettings.openInSource) ? .source : .live)
@@ -108,11 +124,15 @@ final class AppModel: DocumentWindow {
         terminal.openFile = { [weak self] in self?.openFromTerminal($0) }
         updates.saveAll = { [weak self] in
             guard let self else { return false }
+            self.prepareToQuit()
             await self.flushAll()
-            return self.openDocuments.allSatisfy(\.unsavedDocuments.isEmpty)
+            let isSaved = self.openDocuments.allSatisfy(\.unsavedDocuments.isEmpty)
+            self.isQuitting = isSaved
+            return isSaved
         }
         wireWorktrees()
         wireClaude()
+        wireProtected()
         search.documents = { [weak self] in self?.library.allDocuments ?? [] }
     }
 
@@ -260,6 +280,7 @@ extension AppModel {
         do {
             switch request {
             case .create(let root, let directory):
+                let root = await rootForNewFile(name, in: root)
                 let id = try FileOperations.create(name: name, in: directory, of: root)
                 await library.refresh(root: root)
                 await show(id)
@@ -349,7 +370,7 @@ extension AppModel {
         if let root = gitRoot {
             items += [
                 .command(String(localized: "Commit…"), symbol: "checkmark.circle") {
-                    self.commitRoot = CommitRoot(url: root)
+                    self.requestCommit(CommitRoot(url: root))
                 },
                 .command(String(localized: "Pull"), symbol: "arrow.down") { Task { await self.git.pull(root) } },
                 .command(String(localized: "Push"), symbol: "arrow.up") { Task { await self.git.push(root) } },

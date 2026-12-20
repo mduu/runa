@@ -14,6 +14,8 @@ enum AppSettings {
     static let writingModel = "claude.writingModel"
     static let claudeLanguage = "claude.language"
     static let changeTargets = "worktrees.changeTargets"
+    static let mainBranchRules = "worktrees.mainBranchRules"
+    static let refusingRepositories = "worktrees.refusingRepositories"
     static let recentDocuments = "recentDocuments"
 
     static let defaultFontSize = 15.0

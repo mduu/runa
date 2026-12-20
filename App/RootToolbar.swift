@@ -31,7 +31,7 @@ struct RootToolbar: ToolbarContent {
         if let root = model.currentRoot, let status = model.currentStatus {
             let isBlocked = model.gitRoot == nil
             Button {
-                model.commitRoot = .init(url: root)
+                model.requestCommit(.init(url: root))
             } label: {
                 CountLabel(title: "Commit", symbol: "checkmark.circle", count: status.markdownChanges.count)
             }

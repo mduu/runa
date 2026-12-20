@@ -30,7 +30,7 @@ public struct DocumentScreen<BlockOverlay: View>: View {
                 if model.isFindPresented, model.mode == .live {
                     FindBar(link: model.link, isEditable: !model.isReadOnly) { model.isFindPresented = false }
                 }
-                editor(document).id(document)
+                editor(document).id(model.editorID)
                     .overlay {
                         if !model.changedLines.isEmpty {
                             ChangeMarks(
@@ -65,11 +65,14 @@ public struct DocumentScreen<BlockOverlay: View>: View {
         switch model.mode {
         case .live:
             LivePreviewEditor(
-                link: model.link, document: document, parts: Frontmatter(model.text, block: model.frontmatterBlock),
+                link: model.link, document: document, editorID: model.editorID,
+                parts: Frontmatter(model.text, block: model.frontmatterBlock),
                 isEditable: !model.isReadOnly, appearance: appearance,
                 scrollRequest: model.scrollRequest, initialOffset: model.scrollOffsets[document.url.path],
                 editBody: { model.editBody($0, of: document) },
-                persistOffset: { model.scrollOffsets[document.url.path] = $0 }, openLink: openLink,
+                persistOffset: { offset in
+                    if let path = model.document?.url.path { model.scrollOffsets[path] = offset }
+                }, openLink: openLink,
                 askClaude: askClaude, blockOverlay: blockOverlay)
         case .source:
             SourceEditor(

@@ -89,6 +89,43 @@ public final class WorktreesModel {
         save()
     }
 
+    // MARK: A default branch that takes no direct changes
+
+    public func isCommitted(_ path: String, in root: URL) async -> Bool { await service.isCommitted(path, in: root) }
+
+    public func lastSubject(in root: URL) async -> String? { await service.lastSubject(in: root) }
+
+    /// A new worktree with the uncommitted files of the main working copy. They leave the main working copy.
+    public func moveChanges(_ paths: [String], for purpose: String, from root: URL, repository: URL) async
+        -> WorktreeRecord?
+    {
+        await makeAndMove(for: purpose, from: root, repository: repository) { service, record in
+            try await service.moveChanges(paths, from: root, to: record.url)
+        }
+    }
+
+    /// A new worktree with the commits that the server refused. The default branch goes back to the server's state.
+    public func moveCommits(for purpose: String, from root: URL, repository: URL) async -> WorktreeRecord? {
+        await makeAndMove(for: purpose, from: root, repository: repository) { service, record in
+            try await service.takeBackCommits(in: root, keptOn: record.branch)
+        }
+    }
+
+    /// The worktree stays if the second step fails: it can have the only copy of something.
+    private func makeAndMove(
+        for purpose: String, from root: URL, repository: URL,
+        _ move: (WorktreeService, WorktreeRecord) async throws -> Void
+    ) async -> WorktreeRecord? {
+        guard let record = await create(for: purpose, from: root, repository: repository) else { return nil }
+        do {
+            try await move(service, record)
+        } catch {
+            errorMessage = error.localizedDescription
+        }
+        await afterChange()
+        return record
+    }
+
     // MARK: Bring to the main working copy
 
     public func prepareBring(from source: Worktree, to target: Worktree) async -> BringPlan? {

@@ -103,7 +103,7 @@ extension WorktreeService {
     }
 
     /// Makes the files in `target` the same as in `source`, also by removing them. Puts all back if one fails.
-    private static func copy(_ files: [String], from source: URL, to target: URL) throws {
+    static func copy(_ files: [String], from source: URL, to target: URL) throws {
         let manager = FileManager.default
         let backup = manager.temporaryDirectory.appending(path: "runa-\(UUID())", directoryHint: .isDirectory)
         try manager.createDirectory(at: backup, withIntermediateDirectories: true)
@@ -130,12 +130,12 @@ extension WorktreeService {
         }
     }
 
-    private static func exists(_ path: String, in root: URL) -> Bool {
+    static func exists(_ path: String, in root: URL) -> Bool {
         // `lstat`, so that a broken link counts.
         (try? FileManager.default.attributesOfItem(atPath: root.appending(path: path).path)) != nil
     }
 
-    private static func isSame(_ path: String, _ first: URL, _ second: URL) -> Bool {
+    static func isSame(_ path: String, _ first: URL, _ second: URL) -> Bool {
         let (here, there) = (exists(path, in: first), exists(path, in: second))
         guard here, there else { return here == there }
         return FileManager.default.contentsEqual(

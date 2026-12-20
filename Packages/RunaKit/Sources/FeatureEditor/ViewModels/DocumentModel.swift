@@ -21,12 +21,6 @@ public final class DocumentModel {
         case saveFailed(String)
     }
 
-    /// Asks the editor to show a range.
-    public struct ScrollRequest: Equatable, Sendable {
-        let id = UUID()
-        let range: NSRange
-    }
-
     public private(set) var document: DocumentID?
     public private(set) var text = ""
     private var problem: Banner?
@@ -61,6 +55,13 @@ public final class DocumentModel {
     @ObservationIgnored private var replaced: Replaced?
     @ObservationIgnored var scrollOffsets: [String: CGFloat] = [:]
     @ObservationIgnored let link = EditorLink()
+    /// Names the text in the editor. It stays when the document gets a new place, so the caret and the undo stay too.
+    private(set) var editorID = UUID()
+    /// The name before the document got a new place. The editor can still report under it.
+    @ObservationIgnored private var formerDocument: DocumentID?
+    /// Asked before a save: a different place with the same text on disk, or `nil` to save the document where it is.
+    @ObservationIgnored public var relocate: ((DocumentID) async -> DocumentID?)?
+    @ObservationIgnored public var didRelocate: (DocumentID) -> Void = { _ in }
     /// The window that shows the document.
     public var window: NSWindow? { link.window }
     @ObservationIgnored private let disk: DocumentDisk
@@ -120,6 +121,7 @@ public final class DocumentModel {
         park()
         reset()
         document = id
+        editorID = UUID()
         isLocked = locked
         if let waiting = parked.removeValue(forKey: id) {
             text = waiting.text
@@ -157,6 +159,7 @@ public final class DocumentModel {
     private func reset() {
         autosave?.cancel()
         document = nil
+        formerDocument = nil
         text = ""
         frontmatterBlock = ""
         replaced = nil
@@ -198,7 +201,7 @@ public final class DocumentModel {
 
     /// The live preview reports the text below the frontmatter.
     func editBody(_ body: String, of id: DocumentID) {
-        guard id == document, file != nil, !isLocked else { return }
+        guard isOpen(id), file != nil, !isLocked else { return }
         let new = frontmatterBlock + body
         if let replaced, replaced.time.duration(to: .now) < .seconds(2) {
             let old = replaced.block + body
@@ -219,12 +222,14 @@ public final class DocumentModel {
 
     /// The editor reports the whole text after a change by the user.
     public func edit(_ newText: String, of id: DocumentID) {
-        guard id == document, file != nil, !isLocked, newText != text else { return }
+        guard isOpen(id), file != nil, !isLocked, newText != text else { return }
         text = newText
         isDirty = true
         replaced = nil
         scheduleAutosave()
     }
+
+    private func isOpen(_ id: DocumentID) -> Bool { id == document || id == formerDocument }
 
     private var canSave: Bool {
         switch problem {
@@ -268,7 +273,20 @@ public final class DocumentModel {
         await task.value
     }
 
+    /// Moves the open text to a different file. The old file stays as it was on disk.
+    private func relocateIfNeeded() async {
+        guard let old = document, let relocate, let new = await relocate(old), old == document, new != old else {
+            return
+        }
+        base = await read(new)
+        guard old == document else { return }
+        formerDocument = old
+        document = new
+        didRelocate(new)
+    }
+
     private func writeBuffer() async {
+        if isDirty, canSave { await relocateIfNeeded() }
         guard isDirty, canSave, let document, let file else { return }
         let saved = text
         let data = file.data(for: saved)

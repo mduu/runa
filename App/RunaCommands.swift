@@ -89,7 +89,7 @@ struct RunaCommands: Commands {
         // A single file is not in one of the repositories.
         let isOff = file != nil || model.gitRoot == nil
         let hasPlace = file == nil && model.currentPlace != nil
-        Button("Commit…") { if let root { model.commitRoot = .init(url: root) } }
+        Button("Commit…") { if let root { model.requestCommit(.init(url: root)) } }
             .keyboardShortcut("c", modifiers: [.option, .command]).disabled(isOff)
         Button("Pull") { if let root { Task { await model.git.pull(root) } } }
             .keyboardShortcut("x", modifiers: [.option, .command]).disabled(isOff)

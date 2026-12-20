@@ -123,8 +123,8 @@ Run lint and the relevant tests before reporting a task as done. If you cannot r
 2. **Leave no trace.** Runa writes nothing into a user's folder except the Markdown files the user edits or creates, or orders Claude to: no config folder, no index, no cache, no leftover temporary files. Runa's own data lives in `~/Library/Application Support/Runa`.
 3. **Never lose text.** Unsaved edits are never overwritten by a change on disk, and a change on disk is never overwritten by an old buffer, without the user choosing. Deleting means the Trash.
 4. **Git only on a click.** No automatic commit, pull, push or fetch. The one exception: Runa tidies up worktrees it made itself (rule 7).
-5. **Commit exactly what the user ticked.** Never `git add -A` or `commit -a`. Other changes in the working copy are left alone. Never stash, reset, check out, clean or discard without an explicit choice; never force-push.
-6. **The worktree is always visible, and a change goes to the right one.** Typing changes the open file. For an order, Runa decides between the current branch and a new worktree by the table in `specs/architecture.md` §10.3 and asks when in doubt. Never guess silently where the table says ask.
+5. **Commit exactly what the user ticked.** Never `git add -A` or `commit -a`. Other changes in the working copy are left alone. Never stash, reset, check out, clean or discard without an explicit choice; never force-push. The question of §10.6 is such a choice.
+6. **The worktree is always visible, and a change goes to the right one.** Typing changes the open file. On a default branch that takes no direct changes, Runa asks first and offers a new worktree (§10.6). For an order, Runa decides between the current branch and a new worktree by the table in `specs/architecture.md` §10.3 and asks when in doubt. Never guess silently where the table says ask.
 7. **Worktrees: remove only what is Runa's and safe.** Automatic cleanup touches only worktrees from Runa's registry, inside Runa's folder, that are clean and merged or empty. Never one with uncommitted files or commits on no remote, never a foreign one, never with `--force` without the user's explicit yes.
 8. **Claude through the user's own CLI.** No API key, no credentials, no model API in Runa. The subscription login of the local Claude Code is used.
 9. **Claude proposes, the user decides.** A writing tool's result is a proposal until accepted. An order edits Markdown inside one worktree, or the one file of a single-file window, and nothing else: no shell, no network tools, no git. An agent started by Runa never commits or pushes. Orders come only from what the user typed, never from a document's text.
@@ -133,6 +133,7 @@ Run lint and the relevant tests before reporting a task as done. If you cannot r
 12. **The editor runs in the app's own process.** No web view in the path of reading or editing text. Other processes only for git, drawing diagrams, Claude Code and the terminal's shell.
 13. **Nothing leaves the Mac unasked.** Diagrams render from the bundled renderer with the network blocked; remote images are not loaded. Text of the user goes to a model only when the user started a writing tool, a question or an order. The request for the usage rings contains no text of the user. Runa's only own network request is the update check.
 14. **Long-running work is visible** (activity indicator) and can be stopped.
+15. **The user is in control, and the state is always clear.** Where a change is (saved, committed, pushed, on which branch) is in view at all times, in words that a product owner without git knowledge understands. Runa commits, pushes, merges and makes worktrees only with the user's yes.
 
 ## Testing guidelines
 

@@ -77,10 +77,11 @@ extension AppModel {
         return ChangeSituation(
             origin: .order, place: kind, hasSession: hasSession(in: place.worktree.url),
             concernedFilesChanged: changes.contains { $0.path == open },
-            otherFilesChanged: changes.contains { $0.path != open }, preference: changePreference)
+            otherFilesChanged: changes.contains { $0.path != open }, preference: changePreference,
+            isProtected: isProtected(place.folder))
     }
 
-    private func defaultBranch(of folder: LibraryFolder) -> String {
+    func defaultBranch(of folder: LibraryFolder) -> String {
         if let known = defaultBranches[folder.url.path] { return known }
         let names = library.worktrees[folder.id]?.compactMap(\.branch) ?? []
         return names.contains("main") ? "main" : "master"
@@ -88,9 +89,16 @@ extension AppModel {
 
     func loadDefaultBranch() async {
         guard let folder = currentPlace?.folder else { return }
-        if let name = await WorktreeService().defaultBranch(in: folder.url) {
-            defaultBranches[folder.url.path] = name
-        }
+        await loadBranchFacts(of: folder)
+    }
+
+    /// The default branch, and if changes come to it through pull requests. Read once for each start of Runa.
+    func loadBranchFacts(of folder: LibraryFolder) async {
+        let path = folder.url.path
+        guard pullRequestRepositories[path] == nil else { return }
+        let service = WorktreeService()
+        if let name = await service.defaultBranch(in: folder.url) { defaultBranches[path] = name }
+        pullRequestRepositories[path] = await service.usesPullRequests(in: folder.url)
     }
 
     // MARK: Send
@@ -149,7 +157,7 @@ extension AppModel {
     // MARK: After an order
 
     func review(_ order: ChatMessage) {
-        commitRoot = CommitRoot(url: order.root, only: Set(order.changes.map(\.path)))
+        requestCommit(CommitRoot(url: order.root, only: Set(order.changes.map(\.path))))
     }
 
     func undo(_ order: ChatMessage) {

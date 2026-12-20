@@ -26,11 +26,13 @@ public struct ChangeSituation: Equatable, Sendable {
     public var concernedFilesChanged: Bool
     public var otherFilesChanged: Bool
     public var preference: ChangeTargetPreference
+    /// The default branch takes no direct changes.
+    public var isProtected: Bool
 
     public init(
         origin: Origin, place: Place, touchesOnlyOpenDocument: Bool = false, hasSession: Bool = false,
         concernedFilesChanged: Bool = false, otherFilesChanged: Bool = false,
-        preference: ChangeTargetPreference = .ask
+        preference: ChangeTargetPreference = .ask, isProtected: Bool = false
     ) {
         self.origin = origin
         self.place = place
@@ -39,6 +41,7 @@ public struct ChangeSituation: Equatable, Sendable {
         self.concernedFilesChanged = concernedFilesChanged
         self.otherFilesChanged = otherFilesChanged
         self.preference = preference
+        self.isProtected = isProtected
     }
 }
 
@@ -53,6 +56,12 @@ public enum ChangeTarget: Equatable, Sendable {
 /// Decides where a change goes. Pure, and tested as a table.
 public enum ChangeTargetPolicy {
     public static func decide(_ situation: ChangeSituation) -> ChangeTarget {
+        // A commit on a protected branch has no way to the server. A proposal goes there when the document is saved.
+        if situation.isProtected, situation.place == .defaultBranch, situation.origin != .writingTool {
+            guard situation.concernedFilesChanged else { return .newWorktree }
+            // A new worktree does not have the open changes of the file.
+            return situation.origin == .order ? .ask(.concernedFiles) : .here
+        }
         guard situation.origin == .order, situation.place != .plainFolder else { return .here }
         switch situation.preference {
         case .alwaysWorktree: return .newWorktree

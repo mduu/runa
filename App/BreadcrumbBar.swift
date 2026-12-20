@@ -49,6 +49,7 @@ struct BreadcrumbBar: View {
             }
             Spacer(minLength: 8)
             if model.document.isLocked { Label("Locked", systemImage: "lock.fill").foregroundStyle(.secondary) }
+            ChangeStateButton(model: model)
         }
         .font(.callout)
         .padding(.horizontal, 14)
@@ -153,21 +154,46 @@ private struct CopyButton: View {
 /// Says that the window shows a worktree, and how to leave it. On the main working copy, it says what arrived.
 struct WorktreeBar: View {
     let model: AppModel
+    /// For a pushed branch, if the default branch takes no direct changes.
+    @State private var pullRequest: URL?
+    @Environment(\.openURL) private var openURL
+
+    private struct PageKey: Equatable {
+        let root: URL?
+        let status: RepositoryStatus?
+        let isProtected: Bool
+    }
+
+    private var isProtected: Bool { model.currentPlace.map { model.isProtected($0.folder) } ?? false }
 
     var body: some View {
         if let main = model.mainWorktree {
             bar(symbol: "arrow.triangle.branch") {
-                Text("This is a worktree. Its changes are not in **\(main.displayName)**.")
+                if isProtected {
+                    Text(
+                        "This is a separate copy (worktree). **\(main.displayName)** takes changes only through a branch."
+                    )
+                } else {
+                    Text("This is a separate copy (worktree). Its changes are not in **\(main.displayName)**.")
+                }
             } actions: {
                 Button("Back to \(main.displayName)", systemImage: "house") { model.backToMain() }
-                Button("Bring to \(main.displayName)…") { model.requestBring() }
-                    .help("Take the changes to \(main.displayName), without a commit")
+                if let pullRequest {
+                    Button("Open a Pull Request", systemImage: "arrow.up.right") { openURL(pullRequest) }
+                        .help(Text(verbatim: pullRequest.absoluteString))
+                } else if !isProtected {
+                    Button("Bring to \(main.displayName)…") { model.requestBring() }
+                        .help("Take the changes to \(main.displayName), without a commit")
+                }
+            }
+            .task(id: PageKey(root: model.currentRoot, status: model.currentStatus, isProtected: isProtected)) {
+                pullRequest = isProtected ? await model.pullRequestPage() : nil
             }
         } else if let arrival = model.arrival, arrival.root == model.currentRoot {
             bar(symbol: "tray.and.arrow.down") {
                 Text("The changes of **\(arrival.source.displayName)** are here now. They are not committed.")
             } actions: {
-                Button("Commit…") { model.commitRoot = .init(url: arrival.root) }
+                Button("Commit…") { model.requestCommit(.init(url: arrival.root)) }
                 Button("Close") { model.arrival = nil }
             }
         }
@@ -186,6 +212,23 @@ struct WorktreeBar: View {
         .padding(.leading, 14).padding(.trailing, 8).padding(.vertical, 6)
         .background(RunaColor.brandTint)
         .overlay(alignment: .bottom) { Rectangle().fill(RunaColor.brandPrimary.opacity(0.35)).frame(height: 1) }
+    }
+}
+
+/// Says which worktrees Runa tidied up, until the user closes it.
+struct TidiedBar: View {
+    let model: AppModel
+
+    var body: some View {
+        if !model.tidied.isEmpty {
+            BannerView(
+                symbol: "checkmark.circle",
+                message:
+                    "Runa removed finished worktrees: \(model.tidied.formatted(.list(type: .and))). Nothing is lost."
+            ) {
+                Button("Close") { model.tidied = [] }
+            }
+        }
     }
 }
 
@@ -208,13 +251,17 @@ struct WorktreeSheets: ViewModifier {
             .sheet(item: $model.newWorktree) { request in
                 NewWorktreeSheet(
                     start: request.start, repository: request.folder.url, model: model.worktrees,
-                    created: { model.showNew($0) })
+                    created: { model.showNew($0) }
+                )
+                .presentationBackground(RunaColor.surfacePrimary)
             }
             .sheet(item: $model.removal) { removal in
                 RemoveWorktreeSheet(removal: removal, isWorking: model.worktrees.isWorking) { model.remove(removal) }
+                    .presentationBackground(RunaColor.surfacePrimary)
             }
             .sheet(item: $model.bringPlan) { plan in
                 BringSheet(plan: plan, isWorking: model.worktrees.isWorking) { model.bring(plan) }
+                    .presentationBackground(RunaColor.surfacePrimary)
             }
             .sheet(item: $model.comparison) { ComparisonSheet(comparison: $0) }
             .alert(

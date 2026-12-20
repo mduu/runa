@@ -11,6 +11,7 @@ The interface steps back so the document comes forward. Every decision is checke
 - **Reading first**: a document looks like the finished page. Chrome is quiet; the text has the room.
 - **Calm**: generous spacing, restrained colour, no visual noise, nothing that moves without a reason.
 - **Always clear where you are**: repository, worktree and branch of what you read are in view at all times.
+- **The user is in control**: the state of each change (saved, committed, pushed, on which branch) is in view at all times, in words that a product owner understands. Runa never commits, pushes, merges or makes a worktree without the user's yes. What Runa does by itself, it says.
 - **Explorable**: few concepts (repositories, worktrees, files, a document; Claude and the terminal beside them). Every action is visible as a control or a menu item; shortcuts only repeat it. Icons have tooltips. Empty states explain in one sentence and offer the first action.
 - **Safe to try**: nothing is destructive without a way back (undo, the Trash, a banner instead of an overwrite).
 - **Native**: follows Apple's Human Interface Guidelines (§2).
@@ -168,6 +169,7 @@ The diagram lies over its code block and fits into the block's frame (`architect
 
 ## 9. Git
 
+- **The state of the changes** is always at the right end of the path bar: three dots (saved, committed, pushed) and the first open step in words, for example *2 files not committed* or *All pushed*. A click shows each step with one sentence and the button for it. On a branch, it also says that the changes are not in the default branch until somebody merges them.
 - **Toolbar buttons** act on the current worktree of the open document's repository; the same commands are in the folder row's context menu and the *Repository* menu.
   - `Commit 3` — the number of changed Markdown files. Opens the commit sheet.
   - `Pull ↓2` — commits behind, as of the last fetch. Without a number it still pulls.
@@ -262,7 +264,8 @@ A new version shows as a card in the corner of the main window, with its changes
 - **Always in view**: the breadcrumb's worktree part shows `branch` (and a mark when it is a worktree of Runa's). The window title carries it too, so two windows of the same file in different worktrees can be told apart.
 - **Switching** (breadcrumb menu, sidebar, ⌥⌘W): lists the repository's worktrees by branch. Picking one makes it current and opens the same path there if it exists, else its `README.md` or nothing. Opening a document in another worktree makes that worktree current too.
 - **The same file elsewhere**: the breadcrumb menu marks worktrees in which this file differs; *Compare with* shows the difference, like the commit sheet.
-- **A change needs a place.** Typing needs none. For an order (§15), Runa decides by the rules of `architecture.md` §10.3 and shows the decision before it starts, as one line above the chat field: *In a new worktree `runa/export-spec`* or *Here on `feature/export`*, with *Change*. Only when in doubt it asks first, in a sheet:
+- **A protected default branch** (`architecture.md` §10.6): a sheet asks before Runa makes a worktree. It says why, suggests a name and shows the branch. `Create Worktree` is the default, `Stay on main` is beside it. The rule for each repository is in the context menu of its row: *Direct Changes on the Default Branch*.
+- **A change needs a place.** Typing on a different branch needs none. For an order (§15), Runa decides by the rules of `architecture.md` §10.3 and shows the decision before it starts, as one line above the chat field: *In a new worktree `runa/export-spec`* or *Here on `feature/export`*, with *Change*. Only when in doubt it asks first, in a sheet:
 
   > **Where should this change go?**
   > Runa is not sure: `specs/export.md` has uncommitted changes.
@@ -270,7 +273,7 @@ A new version shows as a card in the corner of the main window, with its changes
 
 - **After an order in a new worktree**, Runa makes that worktree current, so the result is what you see.
 - **In each linked worktree**, a bar above the document says that its changes are not in the main working copy. `Back to main` leaves the worktree. `Bring to main…` shows the files, then puts them into the main working copy without a commit and opens the changes there (`architecture.md` §10.5). A bar there says where they came from, until the commit.
-- **Tidying up is silent.** When a worktree of Runa's has gone (merged, or empty), the row slides out. The current worktree never goes by itself. Nothing to confirm.
+- **Tidying up is visible.** When Runa removed a worktree of its own (merged, or empty), a bar names it until the user closes it. The current worktree never goes by itself.
 - **Something would be lost**: Runa never removes such a worktree by itself. After a week unused it shows a quiet ember mark on the row; *Remove Worktree…* lists the uncommitted files, the ignored Markdown files and the unpushed commits, and asks.
 - **Foreign worktrees** look the same but carry no tint; *Remove Worktree…* is available on a click and says that Runa did not make it. Git refuses if files would be lost.
 

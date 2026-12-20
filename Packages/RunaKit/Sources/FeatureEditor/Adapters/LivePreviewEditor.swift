@@ -9,6 +9,7 @@ import SwiftUI
 struct LivePreviewEditor<BlockOverlay: View>: View {
     let link: EditorLink
     let document: DocumentID
+    let editorID: UUID
     let parts: Frontmatter
     let isEditable: Bool
     let appearance: EditorAppearance
@@ -40,7 +41,7 @@ struct LivePreviewEditor<BlockOverlay: View>: View {
             configuration: configuration(columnWidth: columnWidth),
             fontName: NSFont.systemFont(ofSize: 13).fontName,
             fontSize: appearance.fontSize,
-            documentId: document.url.path,
+            documentId: editorID.uuidString,
             isEditable: isEditable,
             // What the click monitor does not see still goes through Runa's link rules.
             onLinkClick: { [openLink] target in openLink(target) },

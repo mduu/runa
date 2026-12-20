@@ -2,6 +2,12 @@ import Foundation
 import RunaCore
 
 extension DocumentModel {
+    /// Asks the editor to show a range.
+    public struct ScrollRequest: Equatable, Sendable {
+        let id = UUID()
+        let range: NSRange
+    }
+
     /// Looks for the changed lines again. Typing changes the text often, so the last call wins.
     func findChangedLines() async {
         guard let old = textBeforeClaude else {

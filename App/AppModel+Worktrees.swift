@@ -216,7 +216,7 @@ extension AppModel {
     }
 
     func tidyWorktrees(isRequested: Bool = false) {
-        Task { await worktrees.cleanUp(isRequested: isRequested) }
+        Task { tidied += await worktrees.cleanUp(isRequested: isRequested) }
     }
 }
 

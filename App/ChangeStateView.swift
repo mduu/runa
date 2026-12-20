@@ -1,0 +1,169 @@
+import DesignSystem
+import FeatureGit
+import RunaCore
+import SwiftUI
+
+/// Always in view: how far the changes have come. A click explains each step and offers the next one.
+struct ChangeStateButton: View {
+    let model: AppModel
+    @State private var isPresented = false
+
+    var body: some View {
+        if let status = model.currentStatus {
+            let state = ChangeState(status)
+            Button {
+                isPresented.toggle()
+            } label: {
+                HStack(spacing: 6) {
+                    ChangeStateDots(steps: [!model.document.isDirty, state.isCommitted, state.isPushed])
+                    Text(state.title)
+                }
+                .padding(.horizontal, 8).padding(.vertical, 3)
+                .background(RunaColor.brandTint, in: Capsule())
+                .contentShape(Capsule())
+            }
+            .buttonStyle(.plain)
+            .fixedSize()
+            .help("Where your changes are now")
+            .popover(isPresented: $isPresented, arrowEdge: .bottom) {
+                ChangeStatePanel(model: model, state: state) { isPresented = false }
+            }
+        }
+    }
+}
+
+/// One dot for each step: full when it is done.
+private struct ChangeStateDots: View {
+    let steps: [Bool]
+
+    var body: some View {
+        HStack(spacing: 3) {
+            ForEach(Array(steps.enumerated()), id: \.offset) { _, isDone in
+                Circle().fill(isDone ? RunaColor.gitAdded : .clear)
+                    .strokeBorder(isDone ? RunaColor.gitAdded : RunaColor.accentEmber, lineWidth: 1.5)
+                    .frame(width: 7, height: 7)
+            }
+        }
+        .accessibilityHidden(true)
+    }
+}
+
+extension ChangeState {
+    var title: LocalizedStringKey {
+        switch headline {
+        case .operation(.rebase): "Rebase in progress"
+        case .operation(.merge): "Merge in progress"
+        case .notCommitted(let count): count == 1 ? "1 file not committed" : "\(count) files not committed"
+        case .notPublished: "Branch only on this Mac"
+        case .notPushed(let count): count == 1 ? "1 commit not pushed" : "\(count) commits not pushed"
+        case .newOnServer(let count): count == 1 ? "1 new commit on the server" : "\(count) new commits on the server"
+        case .upToDate: "All pushed"
+        }
+    }
+}
+
+/// The steps of a change, in words for people who do not use git each day (container).
+struct ChangeStatePanel: View {
+    let model: AppModel
+    let state: ChangeState
+    let close: () -> Void
+    @State private var pullRequest: URL?
+    @Environment(\.openURL) private var openURL
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: 14) {
+            Text("Where your changes are").font(.headline)
+            step("Saved", isDone: !model.document.isDirty, saved) { EmptyView() }
+            step("Committed", isDone: state.isCommitted, committed) {
+                if !state.isCommitted { action("Commit…") { model.requestCommit(.init(url: $0)) } }
+            }
+            step("Pushed", isDone: state.isPushed, pushed) {
+                if state.unpushed != 0 {
+                    action(state.unpushed == nil ? "Publish" : "Push") { root in Task { await model.git.push(root) } }
+                }
+                if state.newOnServer > 0 { action("Pull") { root in Task { await model.git.pull(root) } } }
+            }
+            if let place = model.currentPlace, let branch = place.worktree.branch,
+                branch != model.defaultBranch(of: place.folder)
+            {
+                inMain(model.defaultBranch(of: place.folder), branch: branch)
+            }
+            Text("Runa commits, pushes and merges nothing by itself.").font(.callout).foregroundStyle(.secondary)
+        }
+        .padding(18)
+        .frame(width: 400, alignment: .leading)
+        .task { pullRequest = await model.pullRequestPage() }
+    }
+
+    private var saved: LocalizedStringKey {
+        model.document.isDirty ? "Your last words are not in the file yet." : "Your text is in the file on this Mac."
+    }
+
+    private var committed: LocalizedStringKey {
+        switch state.files {
+        case 0: "Each change is part of a commit: a version with a message."
+        case 1: "1 changed file is not part of a commit yet. A commit is a version with a message."
+        default: "\(state.files) changed files are not part of a commit yet. A commit is a version with a message."
+        }
+    }
+
+    private var pushed: LocalizedStringKey {
+        switch state.unpushed {
+        case nil: "This branch is only on this Mac. Others cannot see it."
+        case 0?:
+            state.newOnServer == 0
+                ? "The server has all your commits. Others can see them."
+                : "The server has all your commits, and \(state.newOnServer) newer ones that you do not have."
+        case 1?: "1 commit is only on this Mac. Others cannot see it."
+        case let count?: "\(count) commits are only on this Mac. Others cannot see them."
+        }
+    }
+
+    private func inMain(_ main: String, branch: String) -> some View {
+        row(
+            Image(systemName: "arrow.triangle.branch").foregroundStyle(RunaColor.brandPrimary),
+            title: "On the branch \(branch)",
+            text: "The branch is separate from \(main). Its changes come to \(main) when somebody merges it."
+        ) {
+            if let pullRequest {
+                Button("Open a Pull Request") {
+                    close()
+                    openURL(pullRequest)
+                }
+            }
+        }
+    }
+
+    private func step(
+        _ title: LocalizedStringKey, isDone: Bool, _ text: LocalizedStringKey,
+        @ViewBuilder actions: () -> some View
+    ) -> some View {
+        row(
+            Image(systemName: isDone ? "checkmark.circle.fill" : "circle.dashed")
+                .foregroundStyle(isDone ? RunaColor.gitAdded : RunaColor.accentEmber)
+                .accessibilityLabel(isDone ? "Done" : "Open"),
+            title: title, text: text, actions: actions)
+    }
+
+    private func row(
+        _ symbol: some View, title: LocalizedStringKey, text: LocalizedStringKey,
+        @ViewBuilder actions: () -> some View
+    ) -> some View {
+        HStack(alignment: .firstTextBaseline, spacing: 10) {
+            symbol.frame(width: 18)
+            VStack(alignment: .leading, spacing: 4) {
+                Text(title).fontWeight(.semibold)
+                Text(text).foregroundStyle(.secondary).fixedSize(horizontal: false, vertical: true)
+                HStack { actions() }
+            }
+        }
+    }
+
+    private func action(_ title: LocalizedStringKey, _ work: @escaping (URL) -> Void) -> some View {
+        Button(title) {
+            close()
+            if let root = model.gitRoot { work(root) }
+        }
+        .disabled(model.gitRoot == nil)
+    }
+}

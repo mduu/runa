@@ -67,11 +67,13 @@ struct RootScreen: View {
             Text(model.git.errorMessage ?? "")
         }
         .modifier(PushQuestion(model: model))
+        .modifier(ProtectedQuestions(model: model))
+        .task(id: model.chatRepository) { await model.loadDefaultBranch() }
         .confirmationDialog(
             "There are uncommitted changes", isPresented: presence(Bindable(model.git).pullNeedsDecision),
             presenting: model.git.pullNeedsDecision
         ) { root in
-            Button("Commit…") { model.commitRoot = .init(url: root) }
+            Button("Commit…") { model.requestCommit(.init(url: root)) }
             Button("Pull with Autostash") { Task { await model.git.pull(root, autostash: true) } }
             Button("Cancel", role: .cancel) {}
         } message: { _ in
@@ -102,6 +104,9 @@ struct RootScreen: View {
                     Picker("Where Changes Go", selection: model.changePreference(of: folder.url)) {
                         ChangeTargetOptions()
                     }
+                    Picker("Direct Changes on the Default Branch", selection: model.mainRule(of: folder.url)) {
+                        MainBranchRuleOptions()
+                    }
                 })
         }
     }
@@ -112,6 +117,7 @@ struct RootScreen: View {
                 BreadcrumbBar(model: model, document: document)
                 Divider()
                 WorktreeBar(model: model)
+                TidiedBar(model: model)
                 if model.currentStatus?.operation != nil { operationBanner(document.root) }
                 ClaudeChangeBar(model: model, document: document)
                 DocumentScreen(
@@ -188,7 +194,7 @@ private struct PushQuestion: ViewModifier {
                 get: { model.git.pushNeedsDecision != nil }, set: { if !$0 { model.git.pushNeedsDecision = nil } }),
             presenting: model.git.pushNeedsDecision
         ) { decision in
-            Button("Commit and Push…") { model.commitRoot = .init(url: decision.root) }
+            Button("Commit and Push…") { model.requestCommit(.init(url: decision.root)) }
             Button(decision.isEmptyBranch ? "Publish the Empty Branch" : "Push Without Them") {
                 Task { await model.git.push(decision.root, isDecided: true) }
             }

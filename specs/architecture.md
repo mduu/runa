@@ -280,8 +280,10 @@ One pure function, `ChangeTargetPolicy.decide`, tested as a table. Inputs: the o
 
 | Origin | Situation | Target |
 |---|---|---|
-| Typing | any | here: the file that is open |
+| Typing | main working copy, on a protected default branch (§10.6), file without open changes | new worktree, after the user said yes |
+| Typing | any other | here: the file that is open |
 | Writing tool | any | here: a proposal in the open document |
+| Order | main working copy, on a protected default branch (§10.6) | new worktree (with open changes in the files concerned: ask) |
 | Order | document in a linked worktree | here (with another session there: ask) |
 | Order | main working copy without a branch | ask |
 | Order | main working copy, on a feature branch, nothing in the way | here |
@@ -291,7 +293,7 @@ One pure function, `ChangeTargetPolicy.decide`, tested as a table. Inputs: the o
 | Order | the files concerned have uncommitted changes, or the signals above disagree | ask |
 | any | plain folder (no git) | here |
 
-- The repository's setting overrides the table for orders, except where *here* would run into another running session: then Runa asks.
+- The repository's setting overrides the table for orders, except on a protected default branch, and except where *here* would run into another running session: then Runa asks.
 - **Asking** is one sheet: the two targets, Runa's reason in a sentence, and *Remember for this repository*.
 - The table is a starting point. Changes to it are product decisions and are noted in `roadmap.md`.
 
@@ -321,6 +323,23 @@ Removal is `git worktree remove <path>` (never `--force` without the user's expl
 - A file that the main working copy did not change since the common commit comes over byte by byte. For a file that is different in both places, git puts the changes together (`git apply`).
 - **All or nothing.** Runa stops before the first file if one of them has other changes there that are not committed, if a file of the same name exists, or if the same lines are different. If writing fails, it puts all files back.
 - Marks of Claude go along with the files.
+
+### 10.6 A default branch that takes no direct changes
+
+Many repositories take changes on `main` only through a pull request. Git does not say so before a push. Runa calls the default branch **protected** if one of these holds:
+
+- the user chose *Only Through a Branch* for the repository;
+- the server refused a push to it, and its message says why (`PushRefusal`). Runa remembers this;
+- at least 80 % of the last 30 commits on it came through pull requests, read from their subjects (`PullRequestHint`). This is a guess. The user can choose *Allowed*.
+
+Runa asks no server about this. On a protected default branch, Runa **asks before it makes a worktree** and suggests a name that the user can change:
+
+- **Typing**: at the first save of a file that is the same as in the last commit. The file on `main` stays as it was. The text, the caret and the undo steps go along (`DocumentModel.relocate`). *Stay on main* ends the question until Runa quits.
+- **A new file**: before Runa makes it.
+- **Commit**: the changed Markdown files move to a new worktree. Runa proves each copy before the file on `main` goes back to the last commit.
+- **A refused push**: the commits stay on the new branch, and `git reset --keep` takes `main` back to the state of the server. Git refuses if a file with open changes is in the way.
+
+While Runa quits, it does not ask: the text is saved where it is. After the push, the bar of the worktree offers the page for a pull request (GitHub only). Runa makes no pull request itself.
 
 ## 11. Claude (`FeatureClaude`)
 

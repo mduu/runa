@@ -186,3 +186,14 @@ Out of a worktree (2026-12-20, after the first real use):
 - **Bring to main is not a merge.** The product owner asked how a change gets from the worktree to `main`. Runa puts it there without a commit, so the user looks at it and commits it. Merging branches stays in the terminal and on GitHub.
 - **A bar in each worktree**, not only after it was made: it was not clear how to leave one.
 - **A push asks** when Markdown is not committed. A push had published an empty branch, and the change was still only on the Mac.
+
+A default branch that takes no direct changes (2026-12-20, on request of the product owner):
+
+- **Runa asks, with a name**, before it makes a worktree. The first idea was to make it without a question.
+- **The history counts as a hint** (80 % of 30 commits). A wrong guess costs one question, and the user can switch it off for the repository.
+- **Runa resets `main` only after a yes**, and only for commits that are on the new branch.
+
+The user is in control (2026-12-20, decision by the product owner):
+
+- The state of branches, worktrees, commits and pushes must be clear at all times. Product owners who are not developers will also use Runa. This is product rule 15 in `AGENTS.md`.
+- First steps: the state of the changes in the path bar, the question before a worktree, and a message after Runa tidied up.

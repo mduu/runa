@@ -67,9 +67,11 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
 
     func applicationShouldTerminate(_ sender: NSApplication) -> NSApplication.TerminateReply {
         Task {
+            model.prepareToQuit()
             await model.flushAll()
             let unsaved = model.openDocuments.flatMap(\.unsavedDocuments)
             let quits = unsaved.isEmpty || confirmQuit(unsaved)
+            model.isQuitting = quits
             if quits {
                 model.proposals.dismiss()
                 for file in model.files.values { file.end() }

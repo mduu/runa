@@ -30,6 +30,8 @@ public final class GitModel {
     /// Saves open text before an action and refreshes after it (wired by the app).
     @ObservationIgnored public var beforeAction: () async -> Void = {}
     @ObservationIgnored public var afterAction: (URL) async -> Void = { _ in }
+    /// The server takes no direct push on this branch: the working copy, and what the server said.
+    @ObservationIgnored public var onRefusedPush: ((URL, String) -> Void)?
     @ObservationIgnored private var task: Task<Bool, Never>?
 
     public init(service: GitService = GitService()) {
@@ -94,7 +96,15 @@ public final class GitModel {
                 try await work(service)
                 return true
             } catch {
-                if !Task.isCancelled { errorMessage = error.localizedDescription }
+                if !Task.isCancelled {
+                    if action == .push, PushRefusal.isProtectedBranch(error.localizedDescription),
+                        let onRefusedPush
+                    {
+                        onRefusedPush(root, error.localizedDescription)
+                    } else {
+                        errorMessage = error.localizedDescription
+                    }
+                }
                 return false
             }
         }

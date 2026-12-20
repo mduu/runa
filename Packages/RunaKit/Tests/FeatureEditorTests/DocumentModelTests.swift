@@ -48,6 +48,37 @@ struct DocumentModelTests {
         #expect(mode == 0o600)
     }
 
+    /// The first change moves the document to a different folder. The old file stays, and no key press is lost.
+    @Test func aChangeCanMoveTheDocument() async throws {
+        let tree = root.appending(path: "tree", directoryHint: .isDirectory)
+        try FileManager.default.createDirectory(at: tree, withIntermediateDirectories: true)
+        let there = DocumentID(root: tree, path: "a.md")
+        try FileManager.default.copyItem(at: a.url, to: there.url)
+        let model = DocumentModel(autosaveDelay: .seconds(60))
+        var moved: [DocumentID] = []
+        model.didRelocate = { moved.append($0) }
+        model.relocate = { [a] id in
+            guard id == a else { return nil }
+            // The user types on while the worktree is made.
+            model.edit("one\nthree\n", of: id)
+            return there
+        }
+        await model.open(a)
+        let editor = model.editorID
+        await model.save()
+        #expect(moved.isEmpty && model.document == a)
+        model.edit("one\n", of: a)
+        await model.save()
+        #expect(model.document == there && moved == [there] && model.editorID == editor && model.banner == nil)
+        // The editor still reports under the old name for a moment.
+        model.edit("one\nfour\n", of: a)
+        await model.save()
+        #expect(try disk(there) == "one\r\nfour\r\n" && disk(a) == "one\r\ntwo  \r\n")
+        await model.open(b)
+        model.edit("late", of: a)
+        #expect(model.text == "b\n" && model.editorID != editor)
+    }
+
     @Test func switchingSavesFirst() async throws {
         let model = DocumentModel(autosaveDelay: .seconds(60))
         await model.open(a)
