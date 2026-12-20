@@ -7,13 +7,18 @@ import RunaCore
 struct SavedLibrary: Codable, Sendable {
     var folders: [LibraryFolder]
     var expanded: Set<String>
+    /// `nil` in a file from before 0.2.1.
+    var sortsByName: Bool?
 }
 
 /// The folders, their worktrees and the trees of Markdown files, kept current by file events.
 @MainActor
 @Observable
 public final class LibraryModel {
+    /// In the order of the sidebar.
     public private(set) var folders: [LibraryFolder] = []
+    /// `false`: the user's own order.
+    public private(set) var sortsByName = true
     public private(set) var worktrees: [LibraryFolder.ID: [Worktree]] = [:]
     public private(set) var roots: [String: RootState] = [:]
     private var missing: Set<LibraryFolder.ID> = []
@@ -52,6 +57,8 @@ public final class LibraryModel {
         if let saved = store.load() {
             folders = saved.folders
             expanded = saved.expanded
+            sortsByName = saved.sortsByName ?? true
+            sortIfNeeded()
         }
     }
 
@@ -121,6 +128,7 @@ public final class LibraryModel {
         }
         let folder = LibraryFolder(url: main, currentWorktreePath: current?.url.path)
         folders.append(folder)
+        sortIfNeeded()
         expanded.insert(SidebarRow.id(of: folder))
         if let current { expanded.insert(SidebarRow.id(of: current)) }
         save()
@@ -140,8 +148,31 @@ public final class LibraryModel {
         guard let index = folders.firstIndex(where: { $0.id == folder.id }),
             folders.indices.contains(index + offset)
         else { return }
-        folders.swapAt(index, index + offset)
+        move(folder, to: folders[index + offset])
+    }
+
+    /// Puts a folder in the place of another one. From now on the order is the user's own.
+    public func move(_ folder: LibraryFolder, to target: LibraryFolder) {
+        guard let from = folders.firstIndex(where: { $0.id == folder.id }),
+            let to = folders.firstIndex(where: { $0.id == target.id }), from != to
+        else { return }
+        folders.insert(folders.remove(at: from), at: to)
+        sortsByName = false
         save()
+    }
+
+    public func setSortsByName(_ isOn: Bool) {
+        sortsByName = isOn
+        sortIfNeeded()
+        save()
+    }
+
+    private func sortIfNeeded() {
+        guard sortsByName else { return }
+        folders.sort {
+            let order = $0.name.localizedStandardCompare($1.name)
+            return order == .orderedSame ? $0.url.path < $1.url.path : order == .orderedAscending
+        }
     }
 
     public func setExpanded(_ row: SidebarRow, _ isExpanded: Bool) {
@@ -272,7 +303,7 @@ public final class LibraryModel {
 
     private func save() {
         do {
-            try store.save(SavedLibrary(folders: folders, expanded: expanded))
+            try store.save(SavedLibrary(folders: folders, expanded: expanded, sortsByName: sortsByName))
         } catch {
             RunaLog.logger("library").error("Saving failed: \(error.localizedDescription, privacy: .public)")
         }

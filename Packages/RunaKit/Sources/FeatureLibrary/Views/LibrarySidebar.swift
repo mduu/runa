@@ -81,7 +81,7 @@ public struct LibrarySidebar<RepositoryItems: View>: View {
                     toggle: { toggle(row) }
                 )
                 .contextMenu { menu(for: row) }
-                .modifier(FileDrag(document: row.document, place: place(of: row), drop: drop))
+                .modifier(FileDrag(dragged: dragged(row), place: place(of: row), drop: drop))
             }
         }
         .focused($focus, equals: .list)
@@ -130,12 +130,26 @@ public struct LibrarySidebar<RepositoryItems: View>: View {
     }
 
     private var footer: some View {
-        Button(action: actions.addFolder) { Label("Add Folder…", systemImage: "plus") }
-            .buttonStyle(.borderless)
-            .help("Add Folder… (⇧⌘O)")
-            .frame(maxWidth: .infinity, alignment: .leading)
-            .padding(.horizontal, 14).padding(.vertical, 10)
-            .background(RunaColor.surfaceSidebar)
+        HStack {
+            Button(action: actions.addFolder) { Label("Add Folder…", systemImage: "plus") }
+                .buttonStyle(.borderless)
+                .help("Add Folder… (⇧⌘O)")
+            Spacer()
+            if model.folders.count > 1 {
+                Menu("Sort Folders", systemImage: "arrow.up.arrow.down") { sortPicker.pickerStyle(.inline) }
+                    .labelStyle(.iconOnly).menuStyle(.borderlessButton).menuIndicator(.hidden).fixedSize()
+                    .help("Sort the folders")
+            }
+        }
+        .padding(.horizontal, 14).padding(.vertical, 10)
+        .background(RunaColor.surfaceSidebar)
+    }
+
+    private var sortPicker: some View {
+        Picker("Sort Folders", selection: Binding(get: { model.sortsByName }, set: { model.setSortsByName($0) })) {
+            Text("By Name").tag(true)
+            Text("My Own Order").tag(false)
+        }
     }
 
     private func mark(of row: SidebarRow) -> WorktreeMark? {
@@ -177,8 +191,9 @@ public struct LibrarySidebar<RepositoryItems: View>: View {
                 }
             }
             Divider()
-            Button("Move Up") { model.move(folder, by: -1) }
-            Button("Move Down") { model.move(folder, by: 1) }
+            sortPicker
+            Button("Move Up") { model.move(folder, by: -1) }.disabled(folder.id == model.folders.first?.id)
+            Button("Move Down") { model.move(folder, by: 1) }.disabled(folder.id == model.folders.last?.id)
             Button("Remove from Runa") { model.remove(folder) }
         case .worktree(let folder, let worktree, let isCurrent, _):
             Button("Make Current") { actions.makeCurrent(worktree, folder) }.disabled(isCurrent)
@@ -217,6 +232,11 @@ public struct LibrarySidebar<RepositoryItems: View>: View {
         }
     }
 
+    private func dragged(_ row: SidebarRow) -> URL? {
+        if case .repository(let folder, _, _) = row.kind { return folder.url }
+        return row.document?.url
+    }
+
     /// Where a file goes that the user drops on the row.
     private func place(of row: SidebarRow) -> DocumentID? {
         switch row.kind {
@@ -228,8 +248,13 @@ public struct LibrarySidebar<RepositoryItems: View>: View {
         }
     }
 
-    /// Moves files inside their working copy. Everything else opens as if it was dropped on the window.
+    /// Moves files inside their working copy, and a folder of the library to the place of another one. Everything else opens as if it was dropped on the window.
     private func drop(_ urls: [URL], on place: DocumentID) -> Bool {
+        if urls.count == 1, let folder = model.folders.first(where: { $0.url.path == urls[0].path }) {
+            guard let target = model.location(of: place.root)?.folder else { return false }
+            withAnimation(.easeOut(duration: 0.15)) { model.move(folder, to: target) }
+            return true
+        }
         let documents = urls.map { model.document(at: $0) }
         guard documents.allSatisfy({ $0?.root.path == place.root.path }) else {
             // A file of a different working copy stays where it is.
@@ -256,24 +281,26 @@ public struct LibrarySidebar<RepositoryItems: View>: View {
     }
 }
 
-/// Files can be dragged, folders take them.
+/// Files and the folders of the library can be dragged. Folders take them.
 private struct FileDrag: ViewModifier {
-    let document: DocumentID?
+    let dragged: URL?
     let place: DocumentID?
     let drop: ([URL], DocumentID) -> Bool
     @State private var isTarget = false
 
     func body(content: Content) -> some View {
-        if let document {
-            content.draggable(document.url)
-        } else if let place {
-            content
+        if let place {
+            let target =
+                content
                 .background(isTarget ? RunaColor.brandTint : .clear, in: RoundedRectangle(cornerRadius: 5))
                 .dropDestination(for: URL.self) { urls, _ in
                     drop(urls, place)
                 } isTargeted: {
                     isTarget = $0
                 }
+            if let dragged { target.draggable(dragged) } else { target }
+        } else if let dragged {
+            content.draggable(dragged)
         } else {
             content
         }

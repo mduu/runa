@@ -130,7 +130,7 @@ flowchart LR
 - **Filter field** at the top: narrows all trees to matching names while it has text.
 - **Add Folder…** as a `+` at the foot and in the File menu; folders can also be dragged in from Finder.
 - **Context menu** on a file: Open in New Window, Rename, Move to Trash, Reveal in Finder, Copy Path (relative / as `@path` / absolute), Open in Terminal. On a worktree row: Make Current, New File, New Folder, Commit…, Pull, Push, New Terminal Tab Here, Open in Claude Code, Reveal in Finder, Remove Worktree…. On a repository row: New Worktree…, Where Changes Go ▸ (Ask / Always a Worktree / Always Here), Reveal in Finder, Remove from Runa.
-- **Reordering** the folders by dragging.
+- **Order of the folders**: by name, or the user's own order. The button at the foot of the sidebar and the context menu change it. Dragging a repository onto another one, *Move Up* and *Move Down* switch to the own order.
 - **A folder that is gone** (unmounted, deleted) stays listed, greyed, with *Locate…* and *Remove*.
 
 ## 6. Document

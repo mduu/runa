@@ -143,6 +143,50 @@ struct LibraryModelTests {
         #expect(current == ["x"])
     }
 
+    @Test func foldersAreSortedByNameUntilTheUserMovesOne() async throws {
+        let base = try temporaryFolder().canonical
+        let support = try temporaryFolder()
+        defer { for url in [base, support] { try? FileManager.default.removeItem(at: url) } }
+        func model() -> LibraryModel {
+            LibraryModel(
+                lister: FakeLister(), worktreeLister: FakeWorktrees(), statusProvider: FakeStatus(), directory: support)
+        }
+        func add(_ name: String, to model: LibraryModel) async throws {
+            let url = base.appending(path: name, directoryHint: .isDirectory)
+            try FileManager.default.createDirectory(at: url, withIntermediateDirectories: true)
+            await model.add(url)
+        }
+        let first = model()
+        for name in ["sylvra", "app10", "Mina", "app2"] { try await add(name, to: first) }
+        #expect(first.folders.map(\.name) == ["app2", "app10", "Mina", "sylvra"])
+
+        first.move(first.folders[3], to: first.folders[1])
+        #expect(first.folders.map(\.name) == ["app2", "sylvra", "app10", "Mina"])
+        first.move(first.folders[0], by: 1)
+        try await add("aaa", to: first)
+        let own = ["sylvra", "app2", "app10", "Mina", "aaa"]
+        #expect(!first.sortsByName && first.folders.map(\.name) == own)
+
+        let second = model()
+        #expect(second.folders.map(\.name) == own)
+        second.setSortsByName(true)
+        #expect(model().folders.map(\.name) == ["aaa", "app2", "app10", "Mina", "sylvra"])
+    }
+
+    /// 0.2.0 wrote no setting and kept the order in which the user added the folders.
+    @Test func anOlderLibraryIsSortedByName() throws {
+        let support = try temporaryFolder()
+        defer { try? FileManager.default.removeItem(at: support) }
+        let folders = ["/r/b", "/r/a"].map { LibraryFolder(url: URL(fileURLWithPath: $0)) }
+        struct Old: Codable, Sendable {
+            let folders: [LibraryFolder]
+            let expanded: Set<String>
+        }
+        try JSONStore<Old>(name: "library.json", directory: support).save(Old(folders: folders, expanded: []))
+        let model = LibraryModel(worktreeLister: FakeWorktrees(), statusProvider: FakeStatus(), directory: support)
+        #expect(model.folders.map(\.name) == ["a", "b"])
+    }
+
     @Test func filterKeepsTheFoldersAboveAMatch() async throws {
         let root = try temporaryFolder().canonical
         let support = try temporaryFolder()
