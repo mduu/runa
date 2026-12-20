@@ -18,7 +18,7 @@ Status: ✅ done · 🚧 in progress · ⏳ open
 | M8 | Terminal: panel with tabs (SwiftTerm, setup from Sylvra), starts in the current worktree, clickable Markdown paths, *Open in Claude Code*, external terminal | ✅ |
 | M9 | Claude: provider for the local CLI (from Sylvra), writing tools with proposals in place, chat with questions and orders, AI accent on changed parts, undo of an order, commit message draft, usage rings | ✅ |
 | M10 | Files: new file and folder, rename, move, Trash; Reveal in Finder, Copy Path; `open -a Runa <file>`; default app for Markdown, a window for a file outside the folders | ✅ |
-| M11 | Polish and release: app icon, colours, animations, settings, performance targets, About with acknowledgements, Developer ID release, self-update, README screenshots *Done: app icon, settings, About, notarized DMG, self-update. Open: performance targets, README screenshots, the first release on GitHub.* | 🚧 |
+| M11 | Polish and release: app icon, colours, animations, settings, performance targets, About with acknowledgements, Developer ID release, self-update, README screenshots *Done: app icon, settings, About, notarized DMG, self-update, README screenshots. Open: performance targets, the first release on GitHub.* | 🚧 |
 
 ## M1 in detail
 

@@ -93,6 +93,7 @@ scripts/test.sh        # package tests (swift test) + app build
 scripts/lint.sh        # SwiftLint + swift format lint
 scripts/format.sh      # swift format (in place)
 scripts/screenshot.sh  # build, launch Runa and capture its window
+scripts/readme/screenshots.sh && scripts/readme/closeups.sh   # the pictures in README.md, with invented content
 
 # Individually
 swift test --package-path Packages/RunaKit
