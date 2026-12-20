@@ -1,3 +1,4 @@
+import DesignSystem
 import RunaCore
 import SwiftUI
 
@@ -38,7 +39,7 @@ public struct NewWorktreeSheet: View {
             )
             .font(.callout).foregroundStyle(.secondary).fixedSize(horizontal: false, vertical: true)
             HStack {
-                if model.isWorking { ProgressView().controlSize(.small) }
+                if model.isWorking { StepRing(size: 16) }
                 Spacer()
                 Button("Cancel", role: .cancel) { dismiss() }.keyboardShortcut(.cancelAction)
                 Button("Create", action: submit).keyboardShortcut(.defaultAction).disabled(isEmpty || model.isWorking)

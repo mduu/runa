@@ -35,7 +35,7 @@ public struct WorktreeRecordsView: View {
         }
         HStack {
             Spacer()
-            if isWorking { ProgressView().controlSize(.small) }
+            if isWorking { StepRing(size: 16) }
             if finished.isEmpty {
                 Button("Look for Finished Worktrees", action: look).disabled(records.isEmpty || isWorking)
                     .help("Finished: merged or empty, so nothing is lost")

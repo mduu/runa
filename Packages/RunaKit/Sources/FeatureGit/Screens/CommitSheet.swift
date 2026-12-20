@@ -110,6 +110,7 @@ public struct CommitSheet: View {
                 if isDraft { Text("Written by Claude").foregroundStyle(.secondary) }
                 if let loadError { Text(loadError).foregroundStyle(RunaColor.accentEmber).lineLimit(2) }
                 Spacer()
+                if model.running != nil { StepRing(size: 16) }
                 Button("Cancel", role: .cancel) { dismiss() }.keyboardShortcut(.cancelAction)
                 Button("Commit and Push") { commit(andPush: true) }.disabled(!canCommit)
                 Button("Commit") { commit(andPush: false) }

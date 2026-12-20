@@ -11,6 +11,9 @@ public final class GitModel {
 
     /// What runs now, with the working copy it runs in.
     public private(set) var running: Action?
+    public private(set) var startedAt = Date.distantPast
+    /// What ended well a moment ago. Many actions are too fast to see them run.
+    public private(set) var justDone: Action?
     public var errorMessage: String?
     /// Git cannot rebase with uncommitted changes: the user decides (the working copy).
     public var pullNeedsDecision: URL?
@@ -33,6 +36,7 @@ public final class GitModel {
     /// The server takes no direct push on this branch: the working copy, and what the server said.
     @ObservationIgnored public var onRefusedPush: ((URL, String) -> Void)?
     @ObservationIgnored private var task: Task<Bool, Never>?
+    @ObservationIgnored private var doneTimer: Task<Void, Never>?
 
     public init(service: GitService = GitService()) {
         self.service = service
@@ -75,6 +79,15 @@ public final class GitModel {
     /// The web page of the repository, `nil` without a remote on the web.
     public func webPage(of root: URL) async -> URL? { await service.webPage(of: root) }
 
+    private func showDone(_ action: Action) {
+        justDone = action
+        doneTimer?.cancel()
+        doneTimer = Task {
+            try? await Task.sleep(for: .seconds(2.5))
+            if !Task.isCancelled { justDone = nil }
+        }
+    }
+
     /// Stops a running pull or push.
     public func cancel() { task?.cancel() }
 
@@ -84,6 +97,9 @@ public final class GitModel {
     ) async -> Bool {
         guard running == nil else { return false }
         running = action
+        startedAt = .now
+        doneTimer?.cancel()
+        justDone = nil
         await beforeAction()
         let service = service
         let task = Task { () -> Bool in
@@ -112,6 +128,7 @@ public final class GitModel {
         let succeeded = await task.value
         self.task = nil
         running = nil
+        if succeeded { showDone(action) }
         await afterAction(root)
         return succeeded
     }

@@ -95,6 +95,7 @@ struct RunaCommands: Commands {
             .keyboardShortcut("x", modifiers: [.option, .command]).disabled(isOff)
         Button("Push") { if let root { Task { await model.git.push(root) } } }
             .keyboardShortcut("p", modifiers: [.option, .command]).disabled(isOff)
+        Button("Stop Git") { model.git.cancel() }.disabled(model.git.running == nil)
         Divider()
         Button("New Worktree…") { model.requestNewWorktree() }.disabled(!hasPlace)
         Button("Switch Worktree…") { model.isWorktreePickerPresented.toggle() }

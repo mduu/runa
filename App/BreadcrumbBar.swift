@@ -49,6 +49,10 @@ struct BreadcrumbBar: View {
             }
             Spacer(minLength: 8)
             if model.document.isLocked { Label("Locked", systemImage: "lock.fill").foregroundStyle(.secondary) }
+            if model.git.running != nil {
+                Button("Stop", systemImage: "stop.circle") { model.git.cancel() }
+                    .buttonStyle(BreadcrumbButtonStyle()).help("Stop git")
+            }
             ChangeStateButton(model: model)
         }
         .font(.callout)
@@ -224,7 +228,7 @@ struct FinishedWorktreesBar: View {
         let finished = model.finished
         if !finished.isEmpty {
             BannerView(symbol: "checkmark.circle", message: message(finished.map(\.branch))) {
-                if model.isWorking { ProgressView().controlSize(.small) }
+                if model.isWorking { StepRing(size: 16) }
                 Button("Keep") { model.keep(finished) }.help("Runa does not ask again")
                 Button(finished.count == 1 ? "Remove Worktree" : "Remove Worktrees") {
                     Task { await model.removeFinished(finished) }

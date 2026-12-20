@@ -15,8 +15,17 @@ struct ChangeStateButton: View {
                 isPresented.toggle()
             } label: {
                 HStack(spacing: 6) {
-                    ChangeStateDots(steps: [!model.document.isDirty, state.isCommitted, state.isPushed])
-                    Text(state.title)
+                    if let action = model.git.running {
+                        StepRing(size: 13)
+                        Text(action.runningTitle)
+                        RunningTime(start: model.git.startedAt)
+                    } else if let action = model.git.justDone {
+                        Image(systemName: "checkmark.circle.fill").foregroundStyle(RunaColor.gitAdded)
+                        Text(action.doneTitle)
+                    } else {
+                        ChangeStateDots(steps: [!model.document.isDirty, state.isCommitted, state.isPushed])
+                        Text(state.title)
+                    }
                 }
                 .padding(.horizontal, 8).padding(.vertical, 3)
                 .background(RunaColor.brandTint, in: Capsule())
@@ -28,6 +37,41 @@ struct ChangeStateButton: View {
             .popover(isPresented: $isPresented, arrowEdge: .bottom) {
                 ChangeStatePanel(model: model, state: state) { isPresented = false }
             }
+        }
+    }
+}
+
+/// The seconds since the start, once it takes longer than a moment.
+private struct RunningTime: View {
+    let start: Date
+
+    var body: some View {
+        TimelineView(.periodic(from: start, by: 1)) { context in
+            let seconds = Int(context.date.timeIntervalSince(start))
+            if seconds >= 2 {
+                Text(Duration.seconds(seconds), format: .units(allowed: [.minutes, .seconds], width: .narrow))
+                    .monospacedDigit().foregroundStyle(.secondary)
+            }
+        }
+    }
+}
+
+extension GitModel.Action {
+    fileprivate var runningTitle: LocalizedStringKey {
+        switch self {
+        case .commit: "Committing…"
+        case .pull: "Pulling…"
+        case .push: "Pushing…"
+        case .abort: "Aborting the rebase…"
+        }
+    }
+
+    fileprivate var doneTitle: LocalizedStringKey {
+        switch self {
+        case .commit: "Committed"
+        case .pull: "Pulled"
+        case .push: "Pushed"
+        case .abort: "Rebase aborted"
         }
     }
 }

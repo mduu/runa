@@ -33,27 +33,28 @@ struct RootToolbar: ToolbarContent {
             Button {
                 model.requestCommit(.init(url: root))
             } label: {
-                CountLabel(title: "Commit", symbol: "checkmark.circle", count: status.markdownChanges.count)
+                CountLabel(
+                    title: "Commit", symbol: "checkmark.circle", count: status.markdownChanges.count,
+                    isRunning: model.git.running == .commit)
             }
             .disabled(isBlocked || status.changes.isEmpty)
             .help("Commit… (⌥⌘C)")
             Button {
                 Task { await model.git.pull(root) }
             } label: {
-                CountLabel(title: "Pull", symbol: "arrow.down", count: status.behind)
+                CountLabel(
+                    title: "Pull", symbol: "arrow.down", count: status.behind, isRunning: model.git.running == .pull)
             }
             .disabled(isBlocked || status.upstream == nil)
             .help("Pull with rebase (⌥⌘X)")
             Button {
                 Task { await model.git.push(root) }
             } label: {
-                CountLabel(title: "Push", symbol: "arrow.up", count: status.ahead)
+                CountLabel(
+                    title: "Push", symbol: "arrow.up", count: status.ahead, isRunning: model.git.running == .push)
             }
             .disabled(isBlocked || status.branch == nil || (status.upstream != nil && status.ahead == 0))
             .help(status.upstream == nil ? "Publish the branch (⌥⌘P)" : "Push (⌥⌘P)")
-            if model.git.running != nil {
-                Button("Stop", systemImage: "stop.circle") { model.git.cancel() }.help("Stop git")
-            }
         }
     }
 }
@@ -148,15 +149,18 @@ private struct CountLabel: View {
     let symbol: String
     /// Shown when there is something to do.
     let count: Int
+    var isRunning = false
     private var hasCount: Bool { count >= 1 }
 
     var body: some View {
         HStack(spacing: 3) {
-            Image(systemName: symbol)
+            // The symbol keeps its place, so that the toolbar does not move.
+            Image(systemName: symbol).opacity(isRunning ? 0 : 1)
+                .overlay { if isRunning { StepRing(size: 15) } }
             if hasCount { Text(verbatim: "\(count)").monospacedDigit() }
         }
         .accessibilityElement(children: .ignore)
         .accessibilityLabel(Text(title))
-        .accessibilityValue(hasCount ? "\(count)" : "")
+        .accessibilityValue(isRunning ? "Working" : hasCount ? "\(count)" : "")
     }
 }

@@ -257,7 +257,7 @@ A new version shows as a card in the corner of the main window, with its changes
 - **Git not installed**: no git controls; one line in the settings says why and how to install it.
 - **Claude Code not installed or not logged in**: the Claude button stays, quiet; its menu explains in one sentence and offers *Open Terminal to Log In*. Nothing else in the app changes.
 - **A worktree vanished** while its document is open: the text stays on screen with a banner, as for a deleted file (§6).
-- **Working**: the activity indicator in the toolbar lists what runs, with `Cancel`.
+- **Working**: while a git action runs, a ring turns in steps in its toolbar button and in the state of the changes, which also names the action and counts the seconds (*Pushing… 4s*). `Stop` is beside the state and in the *Repository* menu. The toolbar does not move. After it, the state shows a check mark for a moment (*Pushed*). The sheets for commits and worktrees use the same ring. Violet stays for Claude.
 
 ## 14. Worktrees
 

@@ -276,6 +276,7 @@ struct GitServiceTests {
         await model.push(clone)
         #expect(model.pushNeedsDecision == nil && model.errorMessage == nil)
         #expect(try await !branches().isEmpty)
+        #expect(model.running == nil && model.justDone == .push)
 
         try write("three\n", "a.md", in: clone)
         await model.push(clone)

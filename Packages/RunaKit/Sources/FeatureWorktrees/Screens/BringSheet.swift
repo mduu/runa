@@ -19,7 +19,7 @@ public struct BringSheet: View {
         VStack(alignment: .leading, spacing: 14) {
             BringPlanView(plan: plan)
             HStack {
-                if isWorking { ProgressView().controlSize(.small) }
+                if isWorking { StepRing(size: 16) }
                 Spacer()
                 if plan.problem == nil {
                     Button("Cancel", role: .cancel) { dismiss() }.keyboardShortcut(.cancelAction)

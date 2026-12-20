@@ -22,7 +22,7 @@ public struct RemoveWorktreeSheet: View {
                 path: removal.worktree.url.path, isRunas: removal.record != nil, contents: removal.contents,
                 sessions: removal.sessions)
             HStack {
-                if isWorking { ProgressView().controlSize(.small) }
+                if isWorking { StepRing(size: 16) }
                 Spacer()
                 Button("Cancel", role: .cancel) { dismiss() }.keyboardShortcut(.cancelAction)
                 Button(losesSomething ? "Remove and Lose This" : "Remove", role: .destructive, action: remove)
