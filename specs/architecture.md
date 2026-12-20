@@ -437,7 +437,7 @@ A small `Activity` model in `RunaCore` and an indicator in the toolbar (`DesignS
 
 ## 15. Security and privacy
 
-- **No telemetry**, no analytics. The only network request of Runa's own is the update check against GitHub Releases (can be turned off). Git talks to remotes only on a click. **Claude**: a writing tool, a question or an order sends the text involved to the model through the user's own CLI, only when the user started it; nothing is sent in the background.
+- **No telemetry**, no analytics. The only network request of Runa's own is the update check against GitHub Releases (can be turned off). Git talks to remotes on a click, and for the look at the servers (§9, can be turned off). **Claude**: a writing tool, a question or an order sends the text involved to the model through the user's own CLI, only when the user started it; nothing is sent in the background.
 - **Markdown is untrusted content** (a cloned repository). It is drawn as native text; raw HTML is drawn from a fixed list of tags, without scripts and without a web view (§6.5). Links open only for `http`, `https` and `mailto`, with the target visible before the click. Local images come from inside the folders only.
 - **The diagram web view** cannot reach the network and gets its input as data (§7).
 - **Processes** start with argument arrays; file and branch names never become part of a shell string; paths follow `--`.

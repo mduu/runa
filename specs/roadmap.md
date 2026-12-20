@@ -164,7 +164,7 @@ Terminal paths and files (M8, M10, 2026-12-20):
 Version 0.2 (2026-12-20):
 
 - **Self-update from Sylvra and Mina**, with two changes: the daily check counts over launches, and Runa does not restart while a text is not saved.
-- **0.2.0 is a notarized DMG, not a release on GitHub** (product owner). The self-update finds nothing until the first release is there.
+- **0.2.0 is a notarized DMG, not a release on GitHub** (product owner). The self-update finds nothing until the first release is there. The first one is 0.2.5 (2026-12-20).
 - **The DMG contains only the code for Apple silicon.**
 
 Raw HTML (2026-12-20, product owner: yes to drawing the common tags, no web view):

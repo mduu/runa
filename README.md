@@ -15,7 +15,9 @@ I build it for my own work with coding agents. It is related to [Sylvra](https:/
   </picture>
 </p>
 
-Version 0.2 is an early version. There is no release on GitHub, so you must [build it yourself](#build). The pictures show an invented project.
+**[Download the latest version](https://github.com/mduu/runa/releases/latest)**, open the DMG and drag Runa into Applications. You need a Mac with Apple silicon and macOS 27. Runa then finds new versions itself, and installs them on a click.
+
+Version 0.2 is an early version. You can also [build it yourself](#build). The pictures show an invented project.
 
 ## Always know where your changes are
 
