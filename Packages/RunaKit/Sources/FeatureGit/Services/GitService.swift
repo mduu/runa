@@ -45,7 +45,10 @@ public struct GitService: RepositoryStatusProviding {
                 .joined(separator: "\n")
         }
         let paths = [change.originalPath, change.path].compactMap(\.self)
-        return try await git.read(["--literal-pathspecs", "diff", "HEAD", "--"] + paths, in: root)
+        let output = try await git.read(["--literal-pathspecs", "diff", "HEAD", "--"] + paths, in: root)
+        // The header repeats the file name. Without a hunk (a pure rename) it is all there is.
+        guard let hunk = output.range(of: "\n@@ ") else { return output }
+        return String(output[output.index(after: hunk.lowerBound)...])
     }
 
     /// Commits exactly these files. Everything else stays as it is, also what is staged.

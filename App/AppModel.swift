@@ -83,6 +83,24 @@ final class AppModel {
         {
             await show(last)
         }
+        presentLaunchViews()
+    }
+
+    /// `--show <view>`: a view to show at launch (used by scripts/screenshot.sh).
+    private func presentLaunchViews() {
+        let arguments = CommandLine.arguments
+        for index in arguments.indices where arguments[index] == "--show" && arguments.indices.contains(index + 1) {
+            switch arguments[index + 1] {
+            case "source": document.mode = .source
+            case "outline": isInspectorPresented = true
+            case "terminal": terminal.show()
+            case "quickopen": isQuickOpenPresented = true
+            case "find": document.isFindPresented = true
+            case "search": search.isPresented = true
+            case "commit": commitRoot = currentRoot.map(CommitRoot.init(url:))
+            default: break
+            }
+        }
     }
 
     /// `--open <path>`: folders and files to open at launch (used by scripts/screenshot.sh).
@@ -250,9 +268,11 @@ final class AppModel {
             }
         }
     }
+}
 
-    // MARK: Quick open
+// MARK: Quick open
 
+extension AppModel {
     var quickOpenItems: [QuickOpenItem] {
         let files = library.folders.flatMap { folder -> [QuickOpenItem] in
             let root = library.currentRoot(of: folder)

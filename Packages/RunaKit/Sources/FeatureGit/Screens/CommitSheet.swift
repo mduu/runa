@@ -42,7 +42,7 @@ public struct CommitSheet: View {
     public var body: some View {
         VStack(spacing: 0) {
             HSplitView {
-                fileList.frame(minWidth: 220, idealWidth: 280, maxWidth: 420)
+                fileList.frame(minWidth: 220, idealWidth: 260, maxWidth: 320)
                 DiffTextView(diff: diff).frame(minWidth: 360, maxWidth: .infinity)
             }
             Divider()
