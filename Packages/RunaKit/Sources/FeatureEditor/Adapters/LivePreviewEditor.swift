@@ -97,7 +97,7 @@ struct LivePreviewEditor<BlockOverlay: View>: View {
                 findCurrentMatchHighlight: RunaNSColor.findCurrentMatch),
             services: MarkdownEditorServices(
                 images: LocalImageProvider(document: document), syntaxHighlighter: EditorServices.highlighter,
-                bus: link.bus),
+                bus: link.bus, html: HTMLRenderer(document: document)),
             // Helpers that type characters of their own stay off: an edit changes only what the user typed.
             lists: ListStyle(helpersEnabled: true, autoClosePairsEnabled: false),
             textInsets: TextInsets(horizontal: 0, vertical: 24),
@@ -105,7 +105,7 @@ struct LivePreviewEditor<BlockOverlay: View>: View {
             spellChecking: SpellCheckingPolicy(
                 continuousSpellChecking: false, grammarChecking: false, automaticSpellingCorrection: false,
                 automaticQuoteSubstitution: false),
-            extensions: [StrikethroughExtension()])
+            extensions: [StrikethroughExtension()] + HTMLTagExtension.all)
     }
 
     private func scroll(to request: DocumentModel.ScrollRequest?, bodyOffset: Int) {
@@ -178,6 +178,12 @@ final class LinkClickMonitor {
             EngineTextView.isEngineView(view)
         else { return false }
         let point = view.convert(event.locationInWindow, from: nil)
+        if event.modifierFlags.contains(.command) || !view.isEditable,
+            let target = HTMLRenderer.link(at: point, in: view)
+        {
+            openLink(target)
+            return true
+        }
         guard let index = characterIndex(at: point, in: view),
             let target = MarkdownLink.target(at: index, in: view.string)
         else { return false }

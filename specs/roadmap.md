@@ -166,3 +166,10 @@ Version 0.2 (2026-12-20):
 - **Self-update from Sylvra and Mina**, with two changes: the daily check counts over launches, and Runa does not restart while a text is not saved.
 - **0.2.0 is a notarized DMG, not a release on GitHub** (product owner). The self-update finds nothing until the first release is there.
 - **The DMG contains only the code for Apple silicon.**
+
+Raw HTML (2026-12-20, product owner: yes to drawing the common tags, no web view):
+
+- **HTML blocks use the path of the tables in the engine.** This keeps the patch small: the caret shows the source, and a new width draws the block again.
+- **An image from the web shows as its name in a frame**, for example a badge. Runa loads nothing from the web.
+- **Comments stay visible.** They can hold instructions for agents.
+- **Markdown between two HTML blocks** (`<div align="center">`, an empty line, text) is not centred.

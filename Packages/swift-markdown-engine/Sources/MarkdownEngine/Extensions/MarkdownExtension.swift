@@ -48,6 +48,8 @@ public protocol MarkdownExtension: Sendable {
     /// Attributes applied to the construct's CONTENT range (between the
     /// markers/fences). Called during styling; must be cheap and synchronous.
     func contentAttributes(theme: MarkdownEditorTheme) -> [NSAttributedString.Key: Any]
+    /// RUNA: the font of the content, from the font around it. Nested spans get it too.
+    func contentFont(_ font: NSFont) -> NSFont
     /// Wrap the rendered inner HTML for the clean-copy path
     /// (`childrenHTML` is already escaped / recursively rendered).
     func html(childrenHTML: String) -> String
@@ -60,6 +62,7 @@ public extension MarkdownExtension {
     // first.
     var inline: InlineSyntax? { nil }
     var block: BlockSyntax? { nil }
+    func contentFont(_ font: NSFont) -> NSFont { font }
 }
 
 // MARK: - Parser-facing registry (internal)

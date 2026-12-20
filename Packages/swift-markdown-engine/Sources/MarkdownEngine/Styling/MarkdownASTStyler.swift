@@ -873,7 +873,15 @@ enum MarkdownASTStyler {
                 // ATTRIBUTES only; every range comes from the parser, so a
                 // misbehaving extension can restyle its own span at worst.
                 if let ext = ctx.extensionsByID[node.extensionID] {
+                    // RUNA: `contentFont`, composed like emphasis.
+                    let inner = ext.contentFont(font)
+                    if inner != font { attrs.append((node.contentRange, [.font: inner])) }
                     attrs.append((node.contentRange, ext.contentAttributes(theme: ctx.theme)))
+                    if ctx.isActive(node.range) {
+                        for marker in node.markers { attrs.append((marker, [.foregroundColor: ctx.theme.mutedText])) }
+                    }
+                    styleInlines(node.children, font: inner, ctx: ctx, into: &attrs)
+                    break
                 }
                 if ctx.isActive(node.range) {
                     for marker in node.markers { attrs.append((marker, [.foregroundColor: ctx.theme.mutedText])) }

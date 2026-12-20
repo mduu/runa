@@ -385,6 +385,7 @@ enum InlineParser {
         if c == lbracket, c1 == lbracket { return matchWikiLink(ns, len, start: i) }
         if c == bang, c1 == lbracket { return matchImage(ns, len, start: i) }
         if c == lbracket { return matchLink(ns, len, start: i) }
+        if c == 0x3C { return matchHTMLLink(ns, len, start: i) ?? matchLineBreak(ns, len, start: i) }  // RUNA: `<`
         if c == dollar, c1 != dollar { return matchInlineLatex(ns, len, start: i) }
         return nil
     }
@@ -407,7 +408,11 @@ enum InlineParser {
             let ch = ns.character(at: k)
             if ch == newline { return nil }
             if ch == closeFirst {
-                guard matches(ns, len, at: k, chars: close) else { return nil }
+                if !matches(ns, len, at: k, chars: close) {
+                    // RUNA: an HTML closer such as `</b>` shares only its first character with other tags.
+                    if close.count > 2 { k += 1; continue }
+                    return nil
+                }
                 if entry.syntax.requiresNonEmptyContent, k == contentStart { return nil }
                 if entry.syntax.rejectsCloserRun,
                    let after = peek(ns, k + close.count, len), after == close[close.count - 1] { return nil }
@@ -516,6 +521,40 @@ enum InlineParser {
             ]
         )
     }
+
+    /// RUNA: `<a href="url">text</a>` on one line, as a link. The last two markers enclose the target, so the
+    /// tag hides like the `(url)` of a Markdown link.
+    private static let htmlLink = try! NSRegularExpression(
+        pattern: #"<a\s(?:[^"'>\n]|"[^"\n]*"|'[^'\n]*')*?\bhref\s*=\s*(?:"([^"\n]+)"|'([^'\n]+)')(?:[^"'>\n]|"[^"\n]*"|'[^'\n]*')*>([^\n]+?)</a>"#,
+        options: .caseInsensitive)
+
+    private static func matchHTMLLink(_ ns: NSString, _ len: Int, start i: Int) -> Span? {
+        guard let a = peek(ns, i + 1, len), a == 0x61 || a == 0x41 else { return nil }
+        let rest = NSRange(location: i, length: len - i)
+        guard let match = htmlLink.firstMatch(in: ns as String, options: .anchored, range: rest) else { return nil }
+        let url = match.range(at: 1).location == NSNotFound ? match.range(at: 2) : match.range(at: 1)
+        let text = match.range(at: 3)
+        let opener = NSRange(location: i, length: text.location - i)
+        return .link(
+            range: match.range, textRange: text, url: url,
+            markers: [
+                NSRange(location: i, length: 1),
+                NSRange(location: NSMaxRange(text), length: NSMaxRange(match.range) - NSMaxRange(text)),
+                NSRange(location: i + 1, length: url.location - i - 1),
+                NSRange(location: NSMaxRange(url), length: NSMaxRange(opener) - NSMaxRange(url)),
+            ])
+    }
+
+    /// RUNA: `<br>` hides like the backslash of an escape. The line break behind it shows anyway.
+    private static func matchLineBreak(_ ns: NSString, _ len: Int, start i: Int) -> Span? {
+        guard let match = lineBreak.firstMatch(
+            in: ns as String, options: .anchored, range: NSRange(location: i, length: len - i)) else { return nil }
+        let end = NSMaxRange(match.range)
+        // Without a line break behind it, the tag is the only sign that the line ends there.
+        guard end == len || ns.character(at: end) == newline else { return nil }
+        return .escape(range: match.range, character: NSRange(location: end, length: 0), marker: match.range)
+    }
+    private static let lineBreak = try! NSRegularExpression(pattern: #"<br\s*/?>"#, options: .caseInsensitive)
 
     /// `$ math $` — single dollars, content has no `$`, passes the math heuristic.
     private static func matchInlineLatex(_ ns: NSString, _ len: Int, start i: Int) -> Span? {

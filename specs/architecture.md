@@ -165,7 +165,7 @@ The live preview is an AppKit text view on TextKit 2 that styles Markdown in pla
 - Images through an `EmbeddedImageProvider`: for `![alt](url)` the engine hands over the URL, Runa resolves it against the document's folder.
 - Its service callbacks are **synchronous**; slow work has to be cached by the embedder and invalidated through the provider's `fingerprint()`. This shapes §7.
 - It is **pre-1.0**: the API may change between minor versions. Pin an exact version.
-- Not found in it: Mermaid, YAML frontmatter, raw HTML. See §7 and §19.
+- Not found in it: Mermaid, YAML frontmatter, raw HTML. Runa adds all three. See §6.5 and §7.
 
 Runa uses a **patched copy** of version 0.16.0 (`Packages/swift-markdown-engine`, patches in `RUNA-PATCHES.md`), because the engine changes typed and pasted text and has no setting for it.
 
@@ -185,6 +185,8 @@ Mode, scroll position and caret are kept per document while the app runs; the mo
 
 - A link click goes to Runa's router: a relative or absolute path to a Markdown file in one of the folders opens there (with `#heading` if given); `http`, `https` and `mailto` open in the default app; every other scheme is not opened, only shown.
 - Images are loaded from local files inside the folders only. Remote images are not fetched in V1.
+- **Raw HTML** is drawn without a web view. The engine finds the blocks and gives their source to `HTMLRenderer`. `HTMLFragment` reads a fixed list of tags, and the text system draws them as one image, like a table. The source shows while the caret is in the block. A block with any other tag (`script`, `iframe`, `form`, `video`) shows as its source. Comments always show, in a quiet colour, because an agent reads them too.
+- **Tags in running text** (`<kbd>`, `<b>`, `<sub>`, `<a href>` and others) hide like the marks of Markdown.
 
 ### 6.6 Changes on disk
 
@@ -391,7 +393,7 @@ A small `Activity` model in `RunaCore` and an indicator in the toolbar (`DesignS
 ## 15. Security and privacy
 
 - **No telemetry**, no analytics. The only network request of Runa's own is the update check against GitHub Releases (can be turned off). Git talks to remotes only on a click. **Claude**: a writing tool, a question or an order sends the text involved to the model through the user's own CLI, only when the user started it; nothing is sent in the background.
-- **Markdown is untrusted content** (a cloned repository). It is drawn as native text; raw HTML is never interpreted. Links open only for `http`, `https` and `mailto`, with the target visible before the click. Local images come from inside the folders only.
+- **Markdown is untrusted content** (a cloned repository). It is drawn as native text; raw HTML is drawn from a fixed list of tags, without scripts and without a web view (§6.5). Links open only for `http`, `https` and `mailto`, with the target visible before the click. Local images come from inside the folders only.
 - **The diagram web view** cannot reach the network and gets its input as data (§7).
 - **Processes** start with argument arrays; file and branch names never become part of a shell string; paths follow `--`.
 - **Logs** (`Logger`, OSLog) never contain document text.
@@ -433,7 +435,6 @@ Taken over from Sylvra:
 - **Mermaid in the text** (§7): the overlay works. A seam upstream for the natural size is still an idea.
 - **Engine and Swift 6**: the package is built with Swift 5.9 tools; what strict concurrency needs at the adapter (`@preconcurrency import` only there).
 - **Wide tables** of real specs in the engine's rendered tables.
-- **Raw HTML** in Markdown (centred README headers, `<details>`): shown as text. Good enough?
 - **Pre-images for orders** (§11.4): taken from the CLI's tool events before a file is written, from a snapshot of the worktree's Markdown at the start, or from git (`HEAD` plus the uncommitted state)? Must also work for files that were already changed.
 - **Limiting an order to Markdown** (§11.2): which permission settings of the CLI express "edit only `*.md` in this folder" reliably; detected at runtime.
 - **`ANTHROPIC_API_KEY`** (§11.1): confirm that removing it from the child's environment is enough for the CLI to use the subscription login in every setup.

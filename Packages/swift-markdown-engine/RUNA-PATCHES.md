@@ -12,6 +12,9 @@ Version 0.16.0 changes text that the user did not change. This breaks product ru
 | `TextView/Coordinator/NativeTextViewCoordinator+TextDelegate.swift` | Each link click goes to `onLinkClick`. | The engine opened each URL, also `file:` and custom schemes. |
 | `TextView/NativeTextViewWrapper.swift` | A new `readingWidth` changes the column at once. | The engine set the width only once. In a narrow window, the text touched the edge. |
 | `TextView/NativeTextViewWrapper.swift` | No automatic data detection. | It made links from plain text. |
+| `Parser/HTMLBlockScanner.swift` (new), `Parser/BlockParser.swift`, `Parser/BlockLevelTokenizer.swift`, `Parser/BlockScopedTokenizer.swift`, `Styling/MarkdownStyler+Tables.swift`, `Services/MarkdownEditorServices.swift`, `Renderer/MarkdownHTMLRenderer.swift` | Blocks of raw HTML are `.table` blocks. The new service `html` draws them. | The engine showed HTML as text. |
+| `Parser/InlineParser.swift` | `<a href>` is a link, `<br>` at the end of a line hides, and a closer such as `</b>` can have other tags before it. | As above, for running text. |
+| `Extensions/MarkdownExtension.swift`, `Styling/MarkdownASTStyler.swift` | An extension can change the font (`contentFont`). | `<b>` and `<kbd>` need it. |
 
 ## Upstream
 

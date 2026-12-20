@@ -149,6 +149,10 @@ enum BlockParser {
         }
         var i = start
         while i < end {
+            // RUNA: a comment can hold empty lines, so its ends pair like a fence (`<!--`, `-->`).
+            if buf[i] == 0x2D, i + 2 < end, buf[i + 1] == 0x2D, buf[i + 2] == 0x3E || (i > 1 && buf[i - 1] == 0x21) {
+                return true
+            }
             if buf[i] == 0x24 {                                          // $
                 if i + 1 < end, buf[i + 1] == 0x24 { return true }       // $$
             } else if buf[i] == 0x60, i + 2 < end, buf[i + 1] == 0x60, buf[i + 2] == 0x60 {
@@ -226,6 +230,12 @@ enum BlockParser {
         // A trailing fence/latex/extension block reaching the window end might continue past it.
         if let last = reparsed.last, NSMaxRange(last.range) >= winEndNew {
             switch last.kind {
+            case .table:
+                // RUNA: an HTML block goes on until an empty line, also over blocks behind the window.
+                if winLast + 1 < oldBlocks.count, oldBlocks[winLast + 1].kind != .blank,
+                   HTMLBlockScanner.isHTML(newNS.substring(with: last.range)) {
+                    return nil
+                }
             case .fencedCode, .blockLatex, .ext: return nil
             case .paragraph:
                 // The edit may have dissolved the separator that used to end
@@ -309,6 +319,11 @@ enum BlockParser {
                 blocks.append(Block(kind: .fencedCode, range: union(lines[i...end])))
                 i = end + 1
 
+            } else if let end = HTMLBlockScanner.end(from: i, count: lines.count, line: lineText) {
+                // RUNA: raw HTML, drawn as one image.
+                blocks.append(Block(kind: .table, range: union(lines[i...end])))
+                i = end + 1
+
             } else if isThematicBreak(line) {
                 blocks.append(Block(kind: .thematicBreak, range: lines[i]))
                 i += 1
@@ -366,6 +381,8 @@ enum BlockParser {
                     // A table (row + separator), a CLOSED code fence, a
                     // block-LaTeX run, or an extension fence interrupts it —
                     // an unclosed opener stays part of the paragraph.
+                    if HTMLBlockScanner.end(
+                        from: end + 1, count: lines.count, interruptsParagraph: true, line: lineText) != nil { break }
                     if isFence(next), fenceCloseIndex(from: end + 1) != nil { break }
                     if isTableRow(next), end + 2 < lines.count, isTableSeparator(lineText(end + 2)) { break }
                     if isBlockLatexOpen(next), blockLatexCloseIndex(from: end + 1) != nil { break }

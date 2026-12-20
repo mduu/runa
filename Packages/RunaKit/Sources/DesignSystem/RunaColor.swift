@@ -46,6 +46,7 @@ public enum RunaNSColor {
     public static let brandTint = dynamic(light: 0xE2F1F2, dark: 0x12343A)
     public static let accentEmber = dynamic(light: 0xA8500E, dark: 0xF2B36B)
     public static let surfacePrimary = dynamic(light: 0xFBFDFD, dark: 0x0A222A)
+    public static let codeBackground = dynamic(light: 0xEDF4F5, dark: 0x13323A)
     public static let codeBackgroundLight = NSColor(hex: 0xEDF4F5)
     public static let codeBackgroundDark = NSColor(hex: 0x13323A)
     public static let findMatch = dynamic(light: 0xBFE3E6, dark: 0x1B4F57)

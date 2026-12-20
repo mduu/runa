@@ -16,6 +16,7 @@ struct EngineRoundTripTests {
         "A word here.\r\nCRLF file\r\n\r\n- [ ] task\r\n",
         "\u{FEFF}A word here.\n\tTab\n\n```mermaid\nflowchart LR\n  A --> B\n```\n\n<p align=\"center\">\n</p>\n",
         "A word here with [[a link|alias]] and ![[image|id|300]].\n",
+        "<p align=\"center\">\n  <img src=\"x.png\">\n</p>\n\nA word <kbd>K</kbd> here<br>\n<a href=\"u\">link</a>\n\n<!-- a\n\nb -->\n",
     ]
 
     private static var specs: [String] {
@@ -68,6 +69,8 @@ struct EngineRoundTripTests {
         ),
         ("- one\n", "one", "\ntwo", "- one\n- two\n"),
         ("$$x$$\n", "$$x$$", "y", "$$x$$y\n"),
+        ("<p>\n  One\n</p>\n\nend\n", "One", " <b>x</b>\n", "<p>\n  One <b>x</b>\n\n</p>\n\nend\n"),
+        ("text\n", "text", " <kbd>K</kbd><br>", "text <kbd>K</kbd><br>\n"),
     ])
     func typesWhatTheUserTypes(text: String, after: String, keys: String, expected: String) async throws {
         let result = try await edited(text) { view in
@@ -307,5 +310,59 @@ extension EngineRoundTripTests {
         try await wait { bars().count == 2 && (bars().last?.minY ?? 0) > first.minY }
         model.textBeforeClaude = nil
         try await wait { bars().isEmpty }
+    }
+
+    /// A block of HTML shows as a picture, and as its source while the caret is in it. Tags in running text hide.
+    @Test func showsHTMLAsAPageAndItsSourceAtTheCaret() async throws {
+        let root = try folder()
+        defer { try? FileManager.default.removeItem(at: root) }
+        let model = DocumentModel(autosaveDelay: .seconds(60))
+        let window = window(for: model)
+        defer { window.close() }
+        let id = DocumentID(root: root, path: "a.md")
+        let text = "First\n\n<p align=\"center\">\n  <a href=\"b.md\">Docs</a>\n</p>\n\nPress <kbd>K</kbd> now\n"
+        try Data(text.utf8).write(to: id.url)
+        await model.open(id)
+        let view = try await engineView(in: window, showing: "First")
+        let storage = try #require(view.textStorage)
+        func image() -> HTMLBlockLinks? {
+            var found: HTMLBlockLinks?
+            let all = NSRange(location: 0, length: storage.length)
+            storage.enumerateAttribute(.init("LatexRenderedImage"), in: all) { value, _, _ in
+                found = found ?? (value as? NSImage).flatMap(HTMLBlockLinks.of)
+            }
+            return found
+        }
+        func font(at part: String) -> NSFont? {
+            storage.attribute(.font, at: (text as NSString).range(of: part).location, effectiveRange: nil) as? NSFont
+        }
+        func wait(_ check: () -> Bool) async throws {
+            for _ in 0..<150 where !check() { try await Task.sleep(for: .milliseconds(20)) }
+            #expect(check())
+        }
+        view.setSelectedRange(NSRange(location: 0, length: 0))
+        try await wait { image()?.links.map(\.target) == ["b.md"] }
+        #expect((font(at: "<kbd>")?.pointSize ?? 9) < 1 && (font(at: "K</kbd>")?.isFixedPitch ?? false))
+
+        // The place of the link on the screen.
+        let layout = try #require(view.textLayoutManager)
+        var frames: [CGRect] = []
+        layout.ensureLayout(for: layout.documentRange)
+        layout.enumerateTextLayoutFragments(from: layout.documentRange.location) {
+            frames.append($0.layoutFragmentFrame)
+            return true
+        }
+        let origin = view.textContainerOrigin
+        let hits = frames.flatMap { frame in
+            stride(from: 0, to: 720, by: 8).map { x in
+                HTMLRenderer.link(at: NSPoint(x: origin.x + x, y: origin.y + frame.midY), in: view)
+            }
+        }
+        #expect(hits.contains("b.md") && hits.contains(nil))
+
+        view.setSelectedRange(NSRange(location: (text as NSString).range(of: "Docs").location, length: 0))
+        try await wait { image() == nil && (font(at: "Docs")?.pointSize ?? 0) > 10 }
+        await model.flush()
+        #expect(try String(contentsOf: id.url, encoding: .utf8) == text)
     }
 }

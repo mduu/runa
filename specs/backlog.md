@@ -25,7 +25,7 @@ Ideas that are not scheduled. They come from writing the concept and are **not a
 - Two documents side by side in one window.
 - A table editor (add rows and columns, align).
 - Math (`MarkdownEngineLatex`).
-- Raw HTML in Markdown (centred headers, `<details>`) shown rendered.
+- `<details>` in raw HTML that opens and closes. Now it is always open.
 - Remote images, as an opt-in.
 - More file types (`.mdc`, `.mdx`, `.txt`), as a setting.
 - Export and print (PDF, HTML).

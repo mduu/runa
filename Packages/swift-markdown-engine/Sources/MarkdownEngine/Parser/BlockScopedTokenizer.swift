@@ -168,7 +168,8 @@ extension MarkdownTokenizer {
         // parse inlines over their CONTENT only (the fence lines are syntax —
         // a `$x$` in the info string must not become a latex token).
         let inline: [MarkdownToken]
-        if kind == .fencedCode {
+        // RUNA: raw HTML has no Markdown in it.
+        if kind == .fencedCode || (kind == .table && HTMLBlockScanner.isHTML(sub)) {
             inline = []
         } else if case .ext = kind, let block = blockLevel.first {
             let ns = sub as NSString

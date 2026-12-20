@@ -30,6 +30,11 @@ public enum MarkdownLink {
             let range = match.range(at: 1).location == NSNotFound ? match.range(at: 2) : match.range(at: 1)
             return (line as NSString).substring(with: range)
         }
+        let html = #"<a\s[^>]*?\bhref\s*=\s*(?:"([^"]+)"|'([^']+)')[^>]*>.*?</a>"#
+        if let match = matches(html).first(where: { NSLocationInRange(position, $0.range) }) {
+            let range = match.range(at: 1).location == NSNotFound ? match.range(at: 2) : match.range(at: 1)
+            return (line as NSString).substring(with: range)
+        }
         if let match = matches(#"(https?://|mailto:)[^\s<>)\]]+"#).first(where: {
             NSLocationInRange(position, $0.range)
         }) {

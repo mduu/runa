@@ -330,6 +330,14 @@ public struct MarkdownEditorBus: Sendable {
     public static let `default` = MarkdownEditorBus()
 }
 
+// MARK: - Raw HTML
+
+/// RUNA: draws blocks of raw HTML. The engine itself knows no HTML.
+public protocol HTMLBlockRenderer: Sendable {
+    /// The block as an image that is `width` wide, or nil to show the source.
+    func image(for html: String, width: CGFloat, font: NSFont, appearance: NSAppearance) -> NSImage?
+}
+
 // MARK: - Services Container
 
 /// Bundles every external service the engine needs.
@@ -343,19 +351,23 @@ public struct MarkdownEditorServices: Sendable {
     public var syntaxHighlighter: any SyntaxHighlighter
     public var latex: any LatexRenderer
     public var bus: MarkdownEditorBus
+    /// RUNA: without it, HTML shows as its source.
+    public var html: (any HTMLBlockRenderer)?
 
     public init(
         wikiLinks: any WikiLinkResolver = NoOpWikiLinkResolver(),
         images: any EmbeddedImageProvider = NoOpEmbeddedImageProvider(),
         syntaxHighlighter: any SyntaxHighlighter = PlainTextSyntaxHighlighter(),
         latex: any LatexRenderer = NoOpLatexRenderer(),
-        bus: MarkdownEditorBus = .default
+        bus: MarkdownEditorBus = .default,
+        html: (any HTMLBlockRenderer)? = nil
     ) {
         self.wikiLinks = wikiLinks
         self.images = images
         self.syntaxHighlighter = syntaxHighlighter
         self.latex = latex
         self.bus = bus
+        self.html = html
     }
 
     public static let `default` = MarkdownEditorServices()

@@ -249,7 +249,8 @@ public enum MarkdownHTMLRenderer {
 
     private static func renderTable(range: NSRange, ns: NSString) -> String {
         let raw = ns.substring(with: range)
-        guard let parsed = MarkdownStyler.parseTableSource(raw) else {
+        // RUNA: raw HTML is copied as its source.
+        guard !HTMLBlockScanner.isHTML(raw), let parsed = MarkdownStyler.parseTableSource(raw) else {
             return "<pre>\(escape(raw.trimmingCharacters(in: .newlines)))</pre>"
         }
         let head = parsed.header.map { "<th>\(escape($0))</th>" }.joined()

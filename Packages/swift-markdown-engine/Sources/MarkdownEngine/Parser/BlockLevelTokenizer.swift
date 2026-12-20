@@ -174,6 +174,13 @@ enum BlockLevelTokenizer {
 
     private static func table(in s: NSString) -> [MarkdownToken] {
         let len = s.length
+        // RUNA: raw HTML is one token without the last line break.
+        if HTMLBlockScanner.isHTML(s as String) {
+            var end = len
+            while end > 0, s.character(at: end - 1) == lf || s.character(at: end - 1) == cr { end -= 1 }
+            let range = NSRange(location: 0, length: end)
+            return end > 0 ? [MarkdownToken(kind: .table, range: range, contentRange: range, markerRanges: [])] : []
+        }
         var tokens: [MarkdownToken] = []
         var lineStart = 0
         while lineStart < len {

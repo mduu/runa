@@ -204,6 +204,10 @@ extension MarkdownStyler {
 
             let metaT0 = DispatchTime.now().uptimeNanoseconds
             let source = ctx.nsText.substring(with: token.range)
+            if HTMLBlockScanner.isHTML(source) {
+                styleHTML(source, token: token, isActive: ctx.activeTokenIndices.contains(idx), ctx: ctx, attrs: &attrs)
+                continue
+            }
             let meta = tableMeta(for: source)
             metaNanos &+= DispatchTime.now().uptimeNanoseconds - metaT0
             guard let parsed = meta.parsed else { continue }
@@ -292,6 +296,36 @@ extension MarkdownStyler {
             PerfTrace.note { "styleTables scanned=\(tableCount) tables (skipped=\(skippedCount)), re-rendered=\(renderedCount) NSImage in \(String(format: "%.2f", ms))ms (substring+meta=\(String(format: "%.2f", metaMs))ms)" }
         }
         return attrs
+    }
+
+    /// RUNA: raw HTML as an image, or as its source: around the caret, for a comment, and without a rendering.
+    private static func styleHTML(
+        _ source: String, token: MarkdownToken, isActive: Bool, ctx: StylingContext, attrs: inout [StyledRange]
+    ) {
+        if ctx.outsideScope(token.range) { return }
+        let theme = ctx.configuration.theme
+        guard !HTMLBlockScanner.isComment(source) else {
+            attrs.append((token.range, [.foregroundColor: theme.mutedText, .font: ctx.baseFont]))
+            return
+        }
+        if !isActive, let renderer = ctx.services.html {
+            let appearance = ctx.layoutBridge?.firstTextContainer?.textView?.effectiveAppearance
+                ?? NSApp.effectiveAppearance
+            let width = effectiveContainerWidth(for: ctx)
+            if let image = renderer.image(for: source, width: width, font: ctx.baseFont, appearance: appearance),
+               appendRenderedStandaloneBlock(
+                   for: token, rawContent: source, image: image,
+                   imageBounds: CGRect(origin: .zero, size: image.size),
+                   paragraphSpacingBefore: 0, paragraphSpacing: 0, alignment: .left,
+                   mode: .collapsedSource(markerTexts: []), restyleOnWidthChange: true, ctx: ctx, attrs: &attrs) {
+                return
+            }
+        }
+        attrs.append((token.range, [.foregroundColor: theme.bodyText, .font: ctx.baseFont]))
+        for tag in HTMLBlockScanner.tags(in: source) {
+            let range = NSRange(location: token.range.location + tag.location, length: tag.length)
+            attrs.append((range, [.foregroundColor: theme.mutedText]))
+        }
     }
 
     // MARK: - Parsing
