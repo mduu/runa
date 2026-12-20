@@ -193,6 +193,14 @@ public final class ChatModel {
         save()
     }
 
+    /// Files went to a different working copy. What Claude wrote keeps its mark there.
+    public func copyMarks(of paths: [String], from source: URL, to target: URL) {
+        let found = (marked[source.path] ?? []).intersection(paths)
+        guard !found.isEmpty else { return }
+        marked[target.path, default: []].formUnion(found)
+        save()
+    }
+
     /// Takes the mark from files that are committed or put back. `changed`: the files that git reports as changed.
     public func keepMarks(changed: Set<String>, in root: URL) {
         guard running?.root.path != root.path, let current = marked[root.path] else { return }

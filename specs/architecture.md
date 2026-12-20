@@ -313,6 +313,15 @@ Removal is `git worktree remove <path>` (never `--force` without the user's expl
 
 **Foreign worktrees** (made by the user, Claude Code, Sylvra, Mina) are never removed automatically. *Remove Worktree…* on a click runs `git worktree remove` without `--force` and shows git's message if it refuses.
 
+### 10.5 Bringing changes to the main working copy
+
+*Bring to main* puts everything that is different in a worktree (its commits, its open changes and its new files) into the main working copy, as changes that are not committed. The worktree stays as it is. It is not a merge: no commit, no change of a branch, nothing staged.
+
+- **First a plan, then a click.** The sheet lists the files. If anything changes while it is open, Runa does nothing and says so.
+- A file that the main working copy did not change since the common commit comes over byte by byte. For a file that is different in both places, git puts the changes together (`git apply`).
+- **All or nothing.** Runa stops before the first file if one of them has other changes there that are not committed, if a file of the same name exists, or if the same lines are different. If writing fails, it puts all files back.
+- Marks of Claude go along with the files.
+
 ## 11. Claude (`FeatureClaude`)
 
 ### 11.1 Provider

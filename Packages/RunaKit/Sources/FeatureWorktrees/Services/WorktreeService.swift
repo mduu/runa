@@ -12,14 +12,14 @@ public enum WorktreeError: LocalizedError, Equatable {
         case .outsideRunasFolder: String(localized: "This worktree does not lie in Runa's folder.")
         case .mainWorkingCopy: String(localized: "Runa cannot remove the main working copy.")
         case .changedMeanwhile:
-            String(localized: "The worktree changed while the sheet was open. Look at the list again.")
+            String(localized: "The files changed while the sheet was open. Look at the list again.")
         }
     }
 }
 
 /// Creates, reads and removes worktrees with the user's git.
 public struct WorktreeService: Sendable {
-    private let git: GitRunner
+    let git: GitRunner
     private let processes: any ProcessRunning
     /// Where Runa keeps its worktrees: never in a repository.
     let directory: URL

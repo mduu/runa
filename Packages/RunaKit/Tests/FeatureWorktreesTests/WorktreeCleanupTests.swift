@@ -68,61 +68,15 @@ struct CleanupPolicyTests {
 /// Runs the real git in temporary repositories.
 @MainActor
 struct WorktreesModelTests {
-    private final class Fixture: Sendable {
-        let git = GitRunner()
-        let base: URL
-        let origin: URL
-        let clone: URL
-        let support: URL
-
-        init() async throws {
-            base = FileManager.default.temporaryDirectory
-                .appending(path: "runa-trees-\(UUID())", directoryHint: .isDirectory)
-            origin = base.appending(path: "origin.git", directoryHint: .isDirectory)
-            try FileManager.default.createDirectory(at: origin, withIntermediateDirectories: true)
-            try await git.write(["init", "-q", "--bare", "-b", "main"], in: origin)
-            try await git.write(["clone", "-q", "origin.git", "my repo"], in: base)
-            clone = base.canonical.appending(path: "my repo", directoryHint: .isDirectory)
-            support = base.canonical.appending(path: "support", directoryHint: .isDirectory)
-            for (key, value) in [
-                ("user.name", "Test"), ("user.email", "test@example.com"), ("commit.gpgsign", "false"),
-                ("core.hooksPath", "/dev/null"),
-            ] { try await git.write(["config", key, value], in: clone) }
-            try write("*.local.md\n", ".gitignore", in: clone)
-            try await commit("one\n", "a.md", in: clone)
-            try await git.write(["push", "-q", "-u", "origin", "main"], in: clone)
-        }
-
-        func write(_ text: String, _ path: String, in root: URL) throws {
-            try Data(text.utf8).write(to: root.appending(path: path))
-        }
-
-        func commit(_ text: String, _ path: String, in root: URL) async throws {
-            try write(text, path, in: root)
-            try await git.write(["add", "."], in: root)
-            try await git.write(["commit", "-q", "-m", "Edit " + path], in: root)
-        }
-
-        @MainActor func model() -> WorktreesModel {
-            let model = WorktreesModel(
-                service: WorktreeService(directory: support.appending(path: "worktrees", directoryHint: .isDirectory)),
-                directory: support)
-            model.isInUse = { _ in false }
-            return model
-        }
-
-        func exists(_ record: WorktreeRecord) -> Bool { FileManager.default.fileExists(atPath: record.path) }
-
-        deinit { try? FileManager.default.removeItem(at: base) }
-    }
-
-    private func make(_ purpose: String, _ model: WorktreesModel, _ fixture: Fixture) async throws -> WorktreeRecord {
+    private func make(_ purpose: String, _ model: WorktreesModel, _ fixture: WorktreeFixture) async throws
+        -> WorktreeRecord
+    {
         let record = await model.create(for: purpose, from: fixture.clone, repository: fixture.clone)
         return try #require(record, "\(model.errorMessage ?? "")")
     }
 
     @Test func createsOutsideTheRepositoryAndRemembers() async throws {
-        let fixture = try await Fixture()
+        let fixture = try await WorktreeFixture()
         let model = fixture.model()
         try fixture.write("not committed\n", "a.md", in: fixture.clone)
         let first = try await make("Export spec", model, fixture)
@@ -140,7 +94,7 @@ struct WorktreesModelTests {
     }
 
     @Test func cleansUpEmptyAndMergedWorktreesOnly() async throws {
-        let fixture = try await Fixture()
+        let fixture = try await WorktreeFixture()
         let model = fixture.model()
         let empty = try await make("Empty", model, fixture)
         let merged = try await make("Merged", model, fixture)
@@ -170,7 +124,7 @@ struct WorktreesModelTests {
     }
 
     @Test func keepsAWorktreeThatAProcessOrTheUserIsIn() async throws {
-        let fixture = try await Fixture()
+        let fixture = try await WorktreeFixture()
         let model = fixture.model()
         let record = try await make("Busy", model, fixture)
         let process = Process()
@@ -192,7 +146,7 @@ struct WorktreesModelTests {
     }
 
     @Test func neverTouchesAForeignWorktreeByItself() async throws {
-        let fixture = try await Fixture()
+        let fixture = try await WorktreeFixture()
         let model = fixture.model()
         let folder = fixture.base.canonical.appending(path: "foreign", directoryHint: .isDirectory)
         try await fixture.git.write(["worktree", "add", "-q", "-b", "theirs", folder.path], in: fixture.clone)
@@ -214,7 +168,7 @@ struct WorktreesModelTests {
     }
 
     @Test func aRemovalOnAClickTakesOnlyWhatTheSheetShowed() async throws {
-        let fixture = try await Fixture()
+        let fixture = try await WorktreeFixture()
         let model = fixture.model()
         let record = try await make("Draft", model, fixture)
         try await fixture.commit("own\n", "own.md", in: record.url)
@@ -234,7 +188,7 @@ struct WorktreesModelTests {
     }
 
     @Test func neverDeletesOutsideItsOwnFolder() async throws {
-        let fixture = try await Fixture()
+        let fixture = try await WorktreeFixture()
         let record = WorktreeRecord(
             path: fixture.support.path + "/worktrees/../../my repo", repository: fixture.clone.path, branch: "main",
             startCommit: "", created: .now, lastUsed: .now, purpose: "")

@@ -76,7 +76,7 @@ Runa draws Mermaid diagrams in the document, offline.
 
 ## All repositories and worktrees in one window
 
-The sidebar shows only Markdown files. Runa can make a worktree for a change, and removes it after the work is merged and pushed. You can compare a file with the same file in a different worktree.
+The sidebar shows only Markdown files. Runa can make a worktree for a change, and removes it after the work is merged and pushed. You can compare a file with the same file in a different worktree. *Bring to main* takes the changes of a worktree to your main working copy, without a commit.
 
 ⌘K opens a file or runs a command. ⇧⌘F searches in all folders.
 

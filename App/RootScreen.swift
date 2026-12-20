@@ -38,7 +38,6 @@ struct RootScreen: View {
         .toolbarBackground(RunaColor.surfacePrimary, for: .windowToolbar)
         .toolbarBackgroundVisibility(.visible, for: .windowToolbar)
         .navigationTitle(model.document.document?.name ?? "Runa")
-        .navigationSubtitle(model.locationTitle)
         .toolbar { RootToolbar(model: model) }
         .overlay(alignment: .topTrailing) { UpdatePanel(model: model.updates) }
         .overlay(alignment: .top) { quickOpen }
@@ -67,6 +66,7 @@ struct RootScreen: View {
         } message: {
             Text(model.git.errorMessage ?? "")
         }
+        .modifier(PushQuestion(model: model))
         .confirmationDialog(
             "There are uncommitted changes", isPresented: presence(Bindable(model.git).pullNeedsDecision),
             presenting: model.git.pullNeedsDecision
@@ -111,6 +111,7 @@ struct RootScreen: View {
             VStack(spacing: 0) {
                 BreadcrumbBar(model: model, document: document)
                 Divider()
+                WorktreeBar(model: model)
                 if model.currentStatus?.operation != nil { operationBanner(document.root) }
                 ClaudeChangeBar(model: model, document: document)
                 DocumentScreen(
@@ -173,6 +174,34 @@ struct RootScreen: View {
 
     private func presence<Value>(_ value: Binding<Value?>) -> Binding<Bool> {
         Binding(get: { value.wrappedValue != nil }, set: { if !$0 { value.wrappedValue = nil } })
+    }
+}
+
+/// Before a push that leaves changes behind.
+private struct PushQuestion: ViewModifier {
+    let model: AppModel
+
+    func body(content: Content) -> some View {
+        content.confirmationDialog(
+            "Your changes are not committed",
+            isPresented: Binding(
+                get: { model.git.pushNeedsDecision != nil }, set: { if !$0 { model.git.pushNeedsDecision = nil } }),
+            presenting: model.git.pushNeedsDecision
+        ) { decision in
+            Button("Commit and Push…") { model.commitRoot = .init(url: decision.root) }
+            Button(decision.isEmptyBranch ? "Publish the Empty Branch" : "Push Without Them") {
+                Task { await model.git.push(decision.root, isDecided: true) }
+            }
+            Button("Cancel", role: .cancel) {}
+        } message: { decision in
+            if decision.isEmptyBranch {
+                Text("This branch has no commits yet. A push publishes the branch, but none of your changes.")
+            } else {
+                Text(
+                    "A push takes only commits. These files stay behind: \(decision.files.formatted(.list(type: .and)))"
+                )
+            }
+        }
     }
 }
 

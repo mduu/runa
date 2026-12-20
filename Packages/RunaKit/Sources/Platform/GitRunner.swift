@@ -22,6 +22,7 @@ public struct GitRunner: Sendable {
     }
 
     /// A call that only reads. It takes no lock, so it never disturbs an agent that runs git at the same time.
+    @discardableResult
     public func read(_ arguments: [String], in directory: URL) async throws -> String {
         try await run(arguments, in: directory, environment: ["GIT_OPTIONAL_LOCKS": "0"])
     }

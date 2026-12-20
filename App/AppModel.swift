@@ -36,6 +36,9 @@ final class AppModel: DocumentWindow {
     var fileRequest: FileRequest?
     var newWorktree: NewWorktree?
     var removal: WorktreesModel.Removal?
+    var bringPlan: BringPlan?
+    /// Where changes of a worktree arrived a moment ago.
+    var arrival: Arrival?
     var comparison: Comparison?
     var draft = ChatDraft()
     var orderChoice: ChangeTarget?
@@ -97,6 +100,7 @@ final class AppModel: DocumentWindow {
         }
         git.beforeAction = { [weak self] in await self?.document.flush() }
         git.afterAction = { [weak self] root in
+            if self?.arrival?.root == root { self?.arrival = nil }
             await self?.document.checkDisk()
             await self?.library.refresh(root: root)
             self?.tidyWorktrees(isRequested: true)

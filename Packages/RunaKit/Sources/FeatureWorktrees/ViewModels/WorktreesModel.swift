@@ -89,6 +89,31 @@ public final class WorktreesModel {
         save()
     }
 
+    // MARK: Bring to the main working copy
+
+    public func prepareBring(from source: Worktree, to target: Worktree) async -> BringPlan? {
+        do {
+            return try await service.prepareBring(from: source, to: target)
+        } catch {
+            errorMessage = error.localizedDescription
+            return nil
+        }
+    }
+
+    public func bring(_ plan: BringPlan) async -> Bool {
+        guard !isWorking else { return false }
+        isWorking = true
+        defer { isWorking = false }
+        do {
+            try await service.bring(plan)
+            await afterChange()
+            return true
+        } catch {
+            errorMessage = error.localizedDescription
+            return false
+        }
+    }
+
     // MARK: Remove on a click
 
     public func prepareRemoval(of worktree: Worktree, repository: URL) async -> Removal {

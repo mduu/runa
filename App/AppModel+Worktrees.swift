@@ -13,6 +13,12 @@ extension AppModel {
         var id: String { start.id }
     }
 
+    /// Changes that went from a worktree to the main working copy, until they are committed or the user closes it.
+    struct Arrival: Equatable {
+        let root: URL
+        let source: Worktree
+    }
+
     /// The same file in a different worktree.
     enum Counterpart: Sendable { case same, differs, missing }
 
@@ -97,6 +103,61 @@ extension AppModel {
                 self.switchWorktree(worktree, in: current.folder)
             }
         } + [.command(String(localized: "New Worktree…"), symbol: "plus") { self.requestNewWorktree() }]
+    }
+
+    // MARK: Back to the main working copy
+
+    /// The main working copy, while the window shows a different worktree.
+    var mainWorktree: Worktree? {
+        guard let place = currentPlace, !place.worktree.isMain else { return nil }
+        return library.worktrees[place.folder.id]?.first(where: \.isMain)
+    }
+
+    func backToMain() {
+        guard let place = currentPlace, let main = mainWorktree else { return }
+        switchWorktree(main, in: place.folder)
+    }
+
+    func requestBring() {
+        guard let source = currentPlace?.worktree, let target = mainWorktree else { return }
+        guard chat.running?.root.path != source.url.path else {
+            errorMessage = String(localized: "Claude works in this worktree now. Wait until it is done.")
+            return
+        }
+        Task {
+            await flushAll()
+            let roots = [source.url.path, target.url.path]
+            guard !openDocuments.flatMap(\.unsavedDocuments).contains(where: { roots.contains($0.root.path) }) else {
+                errorMessage = String(
+                    localized: "The document has text that is not saved. Decide in the document first.")
+                return
+            }
+            // The heads in the list can be old.
+            await library.refreshAll()
+            guard let place = currentPlace, place.worktree.url == source.url, let target = mainWorktree else { return }
+            bringPlan = await worktrees.prepareBring(from: place.worktree, to: target)
+        }
+    }
+
+    func bring(_ plan: BringPlan) {
+        Task {
+            let folder = library.location(of: plan.target.url)?.folder
+            let succeeded = await worktrees.bring(plan)
+            bringPlan = nil
+            guard succeeded, let folder else { return }
+            chat.copyMarks(of: plan.files, from: plan.source.url, to: plan.target.url)
+            await activate(plan.target, in: folder)
+            // A file that is new, or not open yet: show what arrived.
+            if let open = document.document, !plan.files.contains(open.path),
+                let file = plan.files.first(where: { path in
+                    MarkdownFile.isMarkdown(path) && library.roots[plan.target.url.path]?.paths.contains(path) == true
+                })
+            {
+                await show(DocumentID(root: plan.target.url, path: file))
+            }
+            arrival = Arrival(root: plan.target.url, source: plan.source)
+            await history.show(.current)
+        }
     }
 
     // MARK: Compare

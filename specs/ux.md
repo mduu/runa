@@ -93,7 +93,7 @@ Toolbar:
 `[Sidebar] [‹ ›] file.md   [Live | Source] [Lock]   [Commit 3] [Pull ↓2] [Push ↑1]   [◎ usage] [✦ ▾] [>_] [Inspector]`
 
 - **Left — where you are**: sidebar toggle, back and forward.
-- **Above the document — what you read and where**: repository, worktree and path as a breadcrumb bar. Each part is a menu of its siblings; the worktree part is the switcher (§14) and shows the branch.
+- **Above the document — where you are**: repository, worktree and folder as a breadcrumb bar. The name of the file stands only in the title. A small arrow beside the repository opens its page on the web, and a small button copies the name of the branch. The worktree part is the switcher (§14).
 - **Right — what you do**: the mode, the lock, Claude (writing tools and the chat), the terminal, then git for the current worktree, with counts, and the Claude usage rings. Git buttons that have nothing to do are quiet, not hidden.
 
 ```mermaid
@@ -182,6 +182,8 @@ The diagram lies over its code block and fits into the block's frame (`architect
 - **Errors** show git's own message in a sheet, with `Open in Terminal`. Nothing is retried by itself.
 - **A plain folder** has no git controls.
 
+- **A push that would leave changes behind** asks first: `Commit and Push…`, `Push Without Them` or `Cancel`. It asks for Markdown files that are not committed, and for a new branch without a commit.
+
 ### 9.1 Changes and history of a file
 
 - **Changes** (± in the toolbar, ⌥⌘D) lays a page over the editor: the document with everything since the last commit. A new passage has a green tint, a removed one is red and struck through, a changed one is amber, with the old and the new words in it. A sign beside the passage repeats the colour.
@@ -266,7 +268,8 @@ A new version shows as a card in the corner of the main window, with its changes
   > Runa is not sure: `specs/export.md` has uncommitted changes.
   > `New Worktree` · `Here on main` · ☐ Remember for this repository
 
-- **After an order in a new worktree**, Runa makes that worktree current, so the result is what you see. The breadcrumb leads back.
+- **After an order in a new worktree**, Runa makes that worktree current, so the result is what you see.
+- **In each linked worktree**, a bar above the document says that its changes are not in the main working copy. `Back to main` leaves the worktree. `Bring to main…` shows the files, then puts them into the main working copy without a commit and opens the changes there (`architecture.md` §10.5). A bar there says where they came from, until the commit.
 - **Tidying up is silent.** When a worktree of Runa's has gone (merged, or empty), the row slides out. The current worktree never goes by itself. Nothing to confirm.
 - **Something would be lost**: Runa never removes such a worktree by itself. After a week unused it shows a quiet ember mark on the row; *Remove Worktree…* lists the uncommitted files, the ignored Markdown files and the unpushed commits, and asks.
 - **Foreign worktrees** look the same but carry no tint; *Remove Worktree…* is available on a click and says that Runa did not make it. Git refuses if files would be lost.

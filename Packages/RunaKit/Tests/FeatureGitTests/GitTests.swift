@@ -42,6 +42,21 @@ struct StatusParserTests {
     }
 }
 
+struct RemotePageTests {
+    @Test(
+        arguments: [
+            ("git@github.com:mduu/runa.git", "https://github.com/mduu/runa"),
+            ("https://github.com/mduu/runa.git\n", "https://github.com/mduu/runa"),
+            ("https://user:secret@github.com/mduu/runa", "https://github.com/mduu/runa"),
+            ("ssh://git@git.example.com:2222/team/sub/app.git", "https://git.example.com/team/sub/app"),
+            ("/Users/x/repo.git", nil), ("file:///x/repo", nil), ("work:team/app.git", nil), ("../repo", nil),
+            ("", nil),
+        ] as [(String, String?)])
+    func findsThePageWithoutCredentials(remote: String, page: String?) {
+        #expect(RemotePage.url(for: remote)?.absoluteString == page)
+    }
+}
+
 struct CommitSelectionTests {
     @Test func ticksOnlyMarkdownAndNeedsAMessage() {
         var selection = CommitSelection(changes: [
@@ -149,6 +164,44 @@ struct GitServiceTests {
 
         model.open(DocumentID(root: URL(fileURLWithPath: "/tmp"), path: "x.md"), isInRepository: false)
         #expect(!model.isAvailable && model.selection == nil)
+    }
+
+    @MainActor
+    @Test func aPushSaysWhatItLeavesBehind() async throws {
+        let origin = try await repository()
+        defer { try? FileManager.default.removeItem(at: origin) }
+        try await git.write(["config", "receive.denyCurrentBranch", "ignore"], in: origin)
+        try write("one\n", "a.md", in: origin)
+        try await commitAll("Start", in: origin)
+        let clone = origin.deletingLastPathComponent().appending(
+            path: origin.lastPathComponent + "-clone", directoryHint: .isDirectory)
+        defer { try? FileManager.default.removeItem(at: clone) }
+        try await git.write(["clone", "-q", origin.path, clone.path], in: origin)
+        try await configure(clone)
+        func branches() async throws -> String { try await git.read(["branch", "--list", "new"], in: origin) }
+
+        // A new branch with a change that is not committed: the push would publish an empty branch.
+        try await git.write(["switch", "-q", "-c", "new"], in: clone)
+        try write("two\n", "a.md", in: clone)
+        let model = GitModel()
+        await model.push(clone)
+        #expect(model.pushNeedsDecision == .init(root: clone, files: ["a.md"], isEmptyBranch: true))
+        #expect(try await branches().isEmpty)
+
+        // Code that is not committed is the user's own business, once there is a commit to push.
+        try await commitAll("Two", in: clone)
+        try write("x\n", "b.swift", in: clone)
+        model.pushNeedsDecision = nil
+        await model.push(clone)
+        #expect(model.pushNeedsDecision == nil && model.errorMessage == nil)
+        #expect(try await !branches().isEmpty)
+
+        try write("three\n", "a.md", in: clone)
+        await model.push(clone)
+        #expect(model.pushNeedsDecision == .init(root: clone, files: ["a.md"], isEmptyBranch: false))
+        model.pushNeedsDecision = nil
+        await model.push(clone, isDecided: true)
+        #expect(model.pushNeedsDecision == nil)
     }
 
     @Test func commitsExactlyTheChosenFiles() async throws {

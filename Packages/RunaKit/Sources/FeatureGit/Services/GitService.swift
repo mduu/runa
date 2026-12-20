@@ -67,6 +67,18 @@ public struct GitService: RepositoryStatusProviding {
         try await git.write(["pull", "--rebase"] + (autostash ? ["--autostash"] : ["--no-autostash"]), in: root)
     }
 
+    /// What a push would leave behind without a word. `nil`: nothing that Runa knows.
+    func pushDecision(in root: URL) async -> GitModel.PushDecision? {
+        guard let status = try? await status(of: root), !status.changes.isEmpty else { return nil }
+        let files = status.markdownChanges.map(\.path)
+        // A branch that is not published, and all its commits are on the remote already.
+        let own = try? await git.read(["rev-list", "--count", "HEAD", "--not", "--remotes"], in: root)
+        let isEmptyBranch = status.upstream == nil && own?.trimmingCharacters(in: .whitespacesAndNewlines) == "0"
+        // Other files, for example code, are the user's own business.
+        guard !files.isEmpty || isEmptyBranch else { return nil }
+        return .init(root: root, files: files, isEmptyBranch: isEmptyBranch)
+    }
+
     /// Pushes the branch. The first push of a branch sets its upstream. Never forced.
     public func push(_ status: RepositoryStatus, in root: URL) async throws {
         if status.upstream == nil, let branch = status.branch {

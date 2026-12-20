@@ -9,6 +9,11 @@ struct BreadcrumbBar: View {
     let model: AppModel
     let document: DocumentID
     @State private var counterparts: [String: AppModel.Counterpart] = [:]
+    /// The repository on the web.
+    @State private var page: URL?
+    @Environment(\.openURL) private var openURL
+
+    private var isOnGitHub: Bool { page?.host()?.hasSuffix("github.com") == true }
 
     private struct CompareKey: Equatable {
         let document: DocumentID
@@ -16,25 +21,39 @@ struct BreadcrumbBar: View {
         let isDirty: Bool
     }
 
+    private var folder: String { (document.path as NSString).deletingLastPathComponent }
+
     var body: some View {
         let place = model.library.location(of: document.root)
         let worktrees = place.flatMap { model.library.worktrees[$0.folder.id] }?.filter { !$0.isStale } ?? []
         HStack(spacing: 6) {
             if let place {
                 Text(place.folder.name).fontWeight(.medium)
+                if let page {
+                    Button(isOnGitHub ? "Open on GitHub" : "Open in the Browser", systemImage: "arrow.up.right") {
+                        openURL(page)
+                    }
+                    .buttonStyle(BreadcrumbButtonStyle())
+                    .help(Text(verbatim: page.absoluteString))
+                }
                 if let worktree = place.worktree {
                     separator
                     menu(for: worktree, in: place.folder, all: worktrees)
+                    if let branch = worktree.branch { CopyButton(text: branch) }
                 }
-                separator
             }
-            Text(document.path).foregroundStyle(.secondary).lineLimit(1).truncationMode(.head)
+            // The name of the file stands in the title of the window.
+            if !folder.isEmpty {
+                separator
+                Text(verbatim: folder).foregroundStyle(.secondary).lineLimit(1).truncationMode(.head)
+            }
             Spacer(minLength: 8)
             if model.document.isLocked { Label("Locked", systemImage: "lock.fill").foregroundStyle(.secondary) }
         }
         .font(.callout)
         .padding(.horizontal, 14)
         .padding(.vertical, 6)
+        .task(id: document.root) { page = place?.worktree == nil ? nil : await model.git.webPage(of: document.root) }
         .task(id: CompareKey(document: document, worktrees: worktrees, isDirty: model.document.isDirty)) {
             let result = await model.counterparts(of: document)
             if !Task.isCancelled { counterparts = result }
@@ -61,7 +80,10 @@ struct BreadcrumbBar: View {
             }
             Divider()
             Button("New Worktree…") { model.requestNewWorktree(in: folder) }
-            if !worktree.isMain { Button("Remove Worktree…") { model.requestRemoval(of: worktree, in: folder) } }
+            if !worktree.isMain, let main = model.mainWorktree {
+                Button("Bring Changes to \(main.displayName)…") { model.requestBring() }
+                Button("Remove Worktree…") { model.requestRemoval(of: worktree, in: folder) }
+            }
         } label: {
             Label(worktree.displayName, systemImage: worktree.symbol)
         }
@@ -85,6 +107,85 @@ struct BreadcrumbBar: View {
 
     private var separator: some View {
         Image(systemName: "chevron.right").font(.caption2).foregroundStyle(.tertiary)
+    }
+}
+
+/// A small symbol between the names.
+private struct BreadcrumbButtonStyle: ButtonStyle {
+    func makeBody(configuration: Configuration) -> some View { Look(configuration: configuration) }
+
+    private struct Look: View {
+        let configuration: ButtonStyleConfiguration
+        @State private var isHovered = false
+
+        var body: some View {
+            configuration.label.labelStyle(.iconOnly).font(.system(size: 10, weight: .semibold))
+                .foregroundStyle(isHovered ? RunaColor.brandPrimary : .secondary)
+                .frame(width: 20, height: 20)
+                .background(RunaColor.brandTint.opacity(isHovered ? 1 : 0), in: RoundedRectangle(cornerRadius: 5))
+                .contentShape(Rectangle())
+                .onHover { isHovered = $0 }
+        }
+    }
+}
+
+/// Copies the name of the branch, and says so for a moment.
+private struct CopyButton: View {
+    let text: String
+    @State private var didCopy = false
+
+    var body: some View {
+        Button(didCopy ? "Copied" : "Copy the Branch Name", systemImage: didCopy ? "checkmark" : "doc.on.doc") {
+            NSPasteboard.general.clearContents()
+            NSPasteboard.general.setString(text, forType: .string)
+            didCopy = true
+        }
+        .buttonStyle(BreadcrumbButtonStyle())
+        .help(didCopy ? "Copied" : "Copy the branch name")
+        .task(id: didCopy) {
+            guard didCopy else { return }
+            try? await Task.sleep(for: .seconds(1.2))
+            didCopy = false
+        }
+    }
+}
+
+/// Says that the window shows a worktree, and how to leave it. On the main working copy, it says what arrived.
+struct WorktreeBar: View {
+    let model: AppModel
+
+    var body: some View {
+        if let main = model.mainWorktree {
+            bar(symbol: "arrow.triangle.branch") {
+                Text("This is a worktree. Its changes are not in **\(main.displayName)**.")
+            } actions: {
+                Button("Back to \(main.displayName)", systemImage: "house") { model.backToMain() }
+                Button("Bring to \(main.displayName)…") { model.requestBring() }
+                    .help("Take the changes to \(main.displayName), without a commit")
+            }
+        } else if let arrival = model.arrival, arrival.root == model.currentRoot {
+            bar(symbol: "tray.and.arrow.down") {
+                Text("The changes of **\(arrival.source.displayName)** are here now. They are not committed.")
+            } actions: {
+                Button("Commit…") { model.commitRoot = .init(url: arrival.root) }
+                Button("Close") { model.arrival = nil }
+            }
+        }
+    }
+
+    private func bar(
+        symbol: String, @ViewBuilder text: () -> some View, @ViewBuilder actions: () -> some View
+    ) -> some View {
+        HStack(spacing: 10) {
+            Image(systemName: symbol).foregroundStyle(RunaColor.brandPrimary)
+            text().lineLimit(2)
+            Spacer(minLength: 12)
+            actions()
+        }
+        .font(.callout)
+        .padding(.leading, 14).padding(.trailing, 8).padding(.vertical, 6)
+        .background(RunaColor.brandTint)
+        .overlay(alignment: .bottom) { Rectangle().fill(RunaColor.brandPrimary.opacity(0.35)).frame(height: 1) }
     }
 }
 
@@ -112,11 +213,17 @@ struct WorktreeSheets: ViewModifier {
             .sheet(item: $model.removal) { removal in
                 RemoveWorktreeSheet(removal: removal, isWorking: model.worktrees.isWorking) { model.remove(removal) }
             }
+            .sheet(item: $model.bringPlan) { plan in
+                BringSheet(plan: plan, isWorking: model.worktrees.isWorking) { model.bring(plan) }
+            }
             .sheet(item: $model.comparison) { ComparisonSheet(comparison: $0) }
             .alert(
                 "Worktree",
                 isPresented: Binding(
-                    get: { model.worktrees.errorMessage != nil && model.newWorktree == nil && model.removal == nil },
+                    get: {
+                        model.worktrees.errorMessage != nil && model.newWorktree == nil && model.removal == nil
+                            && model.bringPlan == nil
+                    },
                     set: { if !$0 { model.worktrees.errorMessage = nil } })
             ) {
                 Button("OK") {}

@@ -152,6 +152,19 @@ struct ChatModelTests {
         #expect(place.data("a.md") == Data("one typed\r\n".utf8))
     }
 
+    @Test func theMarkGoesAlongToADifferentWorkingCopy() async throws {
+        let place = try Place()
+        defer { place.remove() }
+        try place.write("old", "a.md")
+        let model = place.model(
+            FakeAgent([.write("a.md", Data("new".utf8)), .event(.finished(text: "", isError: false))]))
+        model.send(place.request("Change it", .order, paths: ["a.md"]))
+        await model.wait()
+        let other = URL(fileURLWithPath: "/main")
+        model.copyMarks(of: ["a.md", "b.md"], from: place.root, to: other)
+        #expect(model.isMarked("a.md", in: other) && !model.isMarked("b.md", in: other))
+    }
+
     @Test func aChatAboutOneFileLimitsEachRunToTheFile() async throws {
         let place = try Place()
         defer { place.remove() }

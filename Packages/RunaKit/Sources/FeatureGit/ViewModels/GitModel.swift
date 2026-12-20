@@ -14,6 +14,17 @@ public final class GitModel {
     public var errorMessage: String?
     /// Git cannot rebase with uncommitted changes: the user decides (the working copy).
     public var pullNeedsDecision: URL?
+    /// Not everything is committed, so a push would not take it along: the user decides.
+    public var pushNeedsDecision: PushDecision?
+
+    public struct PushDecision: Identifiable, Equatable, Sendable {
+        public let root: URL
+        /// Markdown files that are not committed.
+        public let files: [String]
+        /// The branch has no commits of its own: the push would publish an empty branch.
+        public let isEmptyBranch: Bool
+        public var id: String { root.path }
+    }
 
     @ObservationIgnored let service: GitService
     /// Saves open text before an action and refreshes after it (wired by the app).
@@ -37,7 +48,15 @@ public final class GitModel {
         await run(.pull, in: root) { try await $0.pull(autostash: autostash, in: root) }
     }
 
-    public func push(_ root: URL) async {
+    /// `isDecided`: the user knows what stays behind.
+    public func push(_ root: URL, isDecided: Bool = false) async {
+        if !isDecided {
+            await beforeAction()
+            if let decision = await service.pushDecision(in: root) {
+                pushNeedsDecision = decision
+                return
+            }
+        }
         await run(.push, in: root) { service in
             try await service.push(try await service.status(of: root), in: root)
         }
@@ -50,6 +69,9 @@ public final class GitModel {
     func commit(_ changes: [GitFileChange], message: String, in root: URL) async -> Bool {
         await run(.commit, in: root) { try await $0.commit(changes, message: message, in: root) }
     }
+
+    /// The web page of the repository, `nil` without a remote on the web.
+    public func webPage(of root: URL) async -> URL? { await service.webPage(of: root) }
 
     /// Stops a running pull or push.
     public func cancel() { task?.cancel() }

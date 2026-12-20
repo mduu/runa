@@ -180,3 +180,9 @@ Changes, history and names (2026-12-20, wishes of the product owner):
 - **The history is for one file and only to read.** Going back to an old version is not part of it.
 - **Names**: *Ask* and *Change* instead of *Question* and *Order*, *Rewrite with Claude* instead of *Ask Claude About the Text*.
 - **Two models**: Opus for the chat, Sonnet to rewrite text and for commit messages. A model that the user chose before stays for the chat.
+
+Out of a worktree (2026-12-20, after the first real use):
+
+- **Bring to main is not a merge.** The product owner asked how a change gets from the worktree to `main`. Runa puts it there without a commit, so the user looks at it and commits it. Merging branches stays in the terminal and on GitHub.
+- **A bar in each worktree**, not only after it was made: it was not clear how to leave one.
+- **A push asks** when Markdown is not committed. A push had published an empty branch, and the change was still only on the Mac.

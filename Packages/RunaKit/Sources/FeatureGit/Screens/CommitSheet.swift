@@ -209,7 +209,7 @@ public struct CommitSheet: View {
         Task {
             guard await model.commit(selection.chosen, message: message, in: root) else { return }
             dismiss()
-            if andPush { await model.push(root) }
+            if andPush { await model.push(root, isDecided: true) }
         }
     }
 }

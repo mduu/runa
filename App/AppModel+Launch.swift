@@ -39,6 +39,8 @@ extension AppModel {
             "remove-worktree": {
                 if let place = self.currentPlace { self.requestRemoval(of: place.worktree, in: place.folder) }
             },
+            "bring": { self.requestBring() },
+            "push": { self.currentRoot.map { root in _ = Task { await self.git.push(root) } } },
             "compare": {
                 let trees = self.currentPlace.flatMap { self.library.worktrees[$0.folder.id] } ?? []
                 if let other = trees.last(where: { $0.url.path != self.currentRoot?.path }) {
