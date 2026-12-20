@@ -17,6 +17,25 @@ The project is being built, milestone by milestone (`specs/roadmap.md`). If a ch
 
 - Everything in the repository is **English**: code, comments, commit messages, docs, UI strings (localizable via String Catalogs).
 
+## Writing style: ASD-STE100
+
+Write in **Simplified Technical English** (ASD-STE100). Use the skill [`asd-ste100`](.claude/skills/asd-ste100/SKILL.md) for each text that you write or change. If your tool does not load skills by itself, read that file first.
+
+| Text | Mode of the skill |
+|---|---|
+| UI strings, error messages, agent instructions (`AGENTS.md`, skills, prompts for Claude), procedures | **Strict** |
+| README, specs, doc comments, commit messages, pull requests, reports to the user | **STE-flavored** |
+
+- Use active voice and simple tenses. Put one idea in one sentence: 20 words or fewer for an instruction, 25 or fewer for a description.
+- Use one name for one thing in all texts. The names are in `specs/architecture.md` §4 and `specs/ux.md`.
+- Do not use semicolons, phrasal verbs or marketing adjectives. Do not promise more than the app does.
+- Keep each hedge and each condition. Do not change "may fail" to "fails".
+- Answers in a different language (for example German) follow the same rules for structure.
+- Check new docs with `python3 .claude/skills/asd-ste100/scripts/ste-lint.py --disable synonym-rotation <file>`.
+- Do not rewrite existing specs only for style. Apply the style when you change a section.
+
+The skill is a copy of [danyuchn/asd-ste100-skill](https://github.com/danyuchn/asd-ste100-skill) 0.4.1 (commit `d0840dc`, MIT). It does not contain the official ASD dictionary. Do not claim full ASD-STE100 compliance.
+
 ## Tech stack
 
 - Swift 6 with strict concurrency checking; no warnings in new code.
