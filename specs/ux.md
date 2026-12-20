@@ -87,10 +87,10 @@ Examples:
 A two-column `NavigationSplitView` with an optional inspector and a bottom terminal panel.
 
 Toolbar:
-`[Sidebar] [‹ ›]   ( repository › worktree ▾ › path › file.md )   [Live | Source] [Lock]   [✦ Claude ▾] [>_]   [Commit 3] [Pull ↓2] [Push ↑1]  [◎ usage] [activity] [Inspector]`
+`[Sidebar] [‹ ›] file.md   [Live | Source] [Lock]   [✦ Claude ▾] [>_]   [Commit 3] [Pull ↓2] [Push ↑1]  [◎ usage] [activity] [Inspector]`
 
 - **Left — where you are**: sidebar toggle, back and forward.
-- **Middle — what you read and where**: repository, worktree and path as a breadcrumb. Each part is a menu of its siblings; the worktree part is the switcher (§14) and shows the branch.
+- **Above the document — what you read and where**: repository, worktree and path as a breadcrumb bar. Each part is a menu of its siblings; the worktree part is the switcher (§14) and shows the branch.
 - **Right — what you do**: the mode, the lock, Claude (writing tools and the chat), the terminal, then git for the current worktree, with counts, and the Claude usage rings. Git buttons that have nothing to do are quiet, not hidden.
 
 ```mermaid
@@ -147,13 +147,13 @@ flowchart LR
 
 ## 7. Diagrams
 
-- A `mermaid` block shows as its **diagram, in place**, at its natural size up to the column width. Hovering shows two small buttons: *Zoom* and *Edit Source*.
+- A `mermaid` block shows as its **diagram, in place**, fitted into the frame of the block. Hovering shows two small buttons: *Zoom* and *Edit Source*.
 - **Editing**: the caret in the block (or *Edit Source*) shows the code; leaving it shows the diagram again, re-rendered if the code changed.
 - **While rendering** the first time: the code stays visible, then the diagram fades in. No spinner for a render under half a second.
 - **Zoom**: a window of its own with the diagram, pinch and scroll to zoom, drag to pan, *Fit*.
 - **An error** leaves the block as code with the renderer's message below it, in the secondary text colour.
 
-How the diagram sits in the text depends on milestone M1 (`architecture.md` §7). If it cannot replace its block at its own size, it is shown in the inspector and in the zoom window instead, and this section is updated.
+The diagram lies over its code block and fits into the block's frame (`architecture.md` §7). A block with few lines can show a small diagram. *Zoom* or a double-click shows it at its natural size.
 
 ## 8. Finding
 

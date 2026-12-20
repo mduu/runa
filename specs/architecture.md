@@ -1,6 +1,6 @@
 # Runa — Architecture
 
-Status: **living document**. Nothing is built yet: everything here is planned and is updated as decisions are made and milestones land ([`roadmap.md`](roadmap.md)). Product scope: [`projectidea.md`](projectidea.md); layout and interactions: [`ux.md`](ux.md).
+Status: **living document**. Version 0.1 is built. [`roadmap.md`](roadmap.md) shows which parts exist. The other parts are planned. Product scope: [`projectidea.md`](projectidea.md); layout and interactions: [`ux.md`](ux.md).
 
 ## 1. Overview
 
@@ -208,7 +208,7 @@ The headings of the open document, from a small scanner of our own over the text
   - The web view is locked down: a non-persistent data store, a content rule list that blocks every network load, a navigation delegate that allows only the bundled page.
 - **Cache**: in memory, keyed by a hash of source, kind, appearance and renderer version; least recently used entries go first. A cache on disk (`~/Library/Caches/Runa`) may follow if cold starts are slow.
 - **In the editor.** The engine's callbacks are synchronous (§6.3), rendering is not. So: the editor asks the cache; on a miss it shows the block as code and starts a render; when the image arrives, the block is restyled. A diagram already seen shows without delay.
-- **Placement** of the image in the text is decided in milestone M1 (`roadmap.md`). The wish (`ux.md` §7): the diagram replaces its block while the caret is elsewhere, at its own size. Candidates:
+- **Placement**: candidate 2 below, the overlay (decided in milestone M1, `roadmap.md`). The wish (`ux.md` §7): the diagram replaces its block while the caret is elsewhere, at its own size. Candidates:
   1. A seam in the engine for *rendered fenced blocks*, working like its block LaTeX (an image in place of the source, the source back at the caret). Needs a change upstream.
   2. An overlay: the engine reports the visible code blocks with frame, language and code (`onCodeBlockSelectionChange`); Runa draws the diagram over a `mermaid` block while the caret is elsewhere. Works without a change upstream, but the diagram has to fit the block's frame.
   3. Fallback: the diagram of the block at the caret, and all diagrams of the document, in the inspector, each with the zoom view.
@@ -411,9 +411,8 @@ Taken over from Sylvra:
 
 ## 19. Open questions
 
-- **Mermaid in the text** (§7): which placement holds up; whether a seam upstream is welcome.
+- **Mermaid in the text** (§7): the overlay works. A seam upstream for the natural size is still an idea.
 - **Engine and Swift 6**: the package is built with Swift 5.9 tools; what strict concurrency needs at the adapter (`@preconcurrency import` only there).
-- **YAML frontmatter**: the engine has no notion of it; a line of text above `---` would read as a heading. Needs a quiet block (an engine extension, or handled before the text reaches the engine without changing the buffer).
 - **Wide tables** of real specs in the engine's rendered tables.
 - **Raw HTML** in Markdown (centred README headers, `<details>`): shown as text. Good enough?
 - **Pre-images for orders** (§11.4): taken from the CLI's tool events before a file is written, from a snapshot of the worktree's Markdown at the start, or from git (`HEAD` plus the uncommitted state)? Must also work for files that were already changed.

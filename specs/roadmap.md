@@ -7,18 +7,18 @@ Status: ✅ done · 🚧 in progress · ⏳ open
 | # | Milestone | Status |
 |---|---|---|
 | C | Concept: project idea, architecture, UX, roadmap (extended on the same day by worktrees, Claude and the terminal) | ✅ |
-| M0 | Project skeleton: Xcode project, `RunaKit` package with the slices, lint, CI, scripts, `LICENSE`, `CONTRIBUTING.md` (all adapted from Sylvra); the app starts with an empty window | ⏳ |
-| M1 | Three checks before building on them: the editor engine, Mermaid in the text, and the limits of the Claude Code CLI (see below) | ⏳ |
-| M2 | Library: add and remove repositories and folders, their worktrees as a level (read from git, kept current), the tree of Markdown files per worktree (ignore rules from git), live updates from disk, remembered state; a selected file shows read-only | ⏳ |
-| M3 | Editor: live preview, source mode, lock, autosave, round trip rule with its tests, changes on disk (reload, banner), find, links between documents, images, code highlighting, frontmatter | ⏳ |
-| M4 | Diagrams: Mermaid in place, cache, light and dark, zoom window, errors | ⏳ |
-| M5 | Finding: ⌘K (files and commands), search in all folders, outline, back and forward | ⏳ |
-| M6 | Git: status in the tree and per worktree, commit sheet with the changes, pull with rebase, push, activity indicator, errors, rebase in progress | ⏳ |
-| M7 | Worktrees: the current worktree and switching, the same file in another worktree, creating worktrees in Runa's folder, where a change goes (policy as a tested table, the question when in doubt), registry and automatic cleanup, removing on a click | ⏳ |
-| M8 | Terminal: panel with tabs (SwiftTerm, setup from Sylvra), starts in the current worktree, clickable Markdown paths, *Open in Claude Code*, external terminal | ⏳ |
+| M0 | Project skeleton: Xcode project, `RunaKit` package with the slices, lint, CI, scripts, `LICENSE`, `CONTRIBUTING.md` (all adapted from Sylvra); the app starts with an empty window | ✅ |
+| M1 | Three checks before building on them: the editor engine, Mermaid in the text, and the limits of the Claude Code CLI (see below) *Done: M1a, M1b. Open: M1c.* | 🚧 |
+| M2 | Library: add and remove repositories and folders, their worktrees as a level (read from git, kept current), the tree of Markdown files per worktree (ignore rules from git), live updates from disk, remembered state; a selected file shows read-only | ✅ |
+| M3 | Editor: live preview, source mode, lock, autosave, round trip rule with its tests, changes on disk (reload, banner), find, links between documents, images, code highlighting, frontmatter | ✅ |
+| M4 | Diagrams: Mermaid in place, cache, light and dark, zoom window, errors | ✅ |
+| M5 | Finding: ⌘K (files and commands), search in all folders, outline, back and forward | ✅ |
+| M6 | Git: status in the tree and per worktree, commit sheet with the changes, pull with rebase, push, activity indicator, errors, rebase in progress | ✅ |
+| M7 | Worktrees: the current worktree and switching, the same file in another worktree, creating worktrees in Runa's folder, where a change goes (policy as a tested table, the question when in doubt), registry and automatic cleanup, removing on a click *Done: the current worktree and switching. The rest is open.* | 🚧 |
+| M8 | Terminal: panel with tabs (SwiftTerm, setup from Sylvra), starts in the current worktree, clickable Markdown paths, *Open in Claude Code*, external terminal *Done: all but clickable Markdown paths.* | 🚧 |
 | M9 | Claude: provider for the local CLI (from Sylvra), writing tools with proposals in place, chat with questions and orders, AI accent on changed parts, undo of an order, commit message draft, usage rings | ⏳ |
-| M10 | Files: new file and folder, rename, move, Trash; Reveal in Finder, Copy Path; `open -a Runa <file>` | ⏳ |
-| M11 | Polish and release: app icon, colours, animations, settings, performance targets, About with acknowledgements, Developer ID release, self-update, README screenshots | ⏳ |
+| M10 | Files: new file and folder, rename, move, Trash; Reveal in Finder, Copy Path; `open -a Runa <file>` *Done: new file, rename, Trash, Reveal in Finder, Copy Path, `open -a Runa`. Open: new folder, move.* | 🚧 |
+| M11 | Polish and release: app icon, colours, animations, settings, performance targets, About with acknowledgements, Developer ID release, self-update, README screenshots *Done: app icon, settings, About.* | 🚧 |
 
 ## M1 in detail
 
@@ -93,4 +93,16 @@ Made while writing the concept, without a decision by the product owner. They ar
 
 Decisions made while building without the product owner present. Revisit when convenient.
 
-- *(none yet)*
+Version 0.1 (2026-12-20):
+
+- **M1a, editor engine: taken.** swift-markdown-engine 0.16.0 holds the round trip rule. A test types into the real engine and compares the bytes for samples (CRLF, byte order mark, tables, `[[a|b]]`) and for the specs of this repository. Not checked yet: fluid typing in a document of 200 KB.
+- **Frontmatter** does not go to the engine. The adapter cuts it from the text, shows it as a block above the text and adds it again to each edit. The source mode edits it.
+- **CRLF**: a file with only CRLF is edited with LF and saved with CRLF. A file with mixed endings goes to the editor as it is.
+- **M1b, diagrams: overlay.** The diagram lies over its code block and is fitted into the block's frame. The zoom window shows the natural size. No change in the engine is necessary.
+- **Diagram page**: the web view loads a page without origin. Its content security policy permits no load. WebKit injects the bundled Mermaid 13.0.0.
+- **Saving compares first**: Runa reads the file before it writes. If the file does not hold the text that Runa knows, the banner shows, also without a file event.
+- **Links**: the engine opens each link with the system. Runa takes the click before the engine: ⌘-click follows a link, a plain click places the caret.
+- **The breadcrumb is a bar above the document**, not in the toolbar. The toolbar has no room for it.
+- **One main window** in 0.1. The find and scroll requests of the engine go to all editors of the app, so a second window needs a change first.
+- **Rename and new file use a small sheet**, not a row in the tree.
+- **The ASD-STE100 skill** is a copy of danyuchn/asd-ste100-skill 0.4.1 in `.claude/skills/`, so that each agent has the same version.
