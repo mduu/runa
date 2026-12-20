@@ -252,7 +252,7 @@ Agentic work happens in worktrees, and they are short-lived. Runa shows them as 
 - Location: `~/Library/Application Support/Runa/worktrees/<repository>/<name>`, never inside the repository. Git itself notes a worktree in the repository's `.git/worktrees/`; that is git's own data, not the working copy, and goes when the worktree is removed.
 - Creation: `git worktree add -b runa/<slug> <path> <start>`, with `<start>` the head of the worktree the change started in and `<slug>` short and readable, from the order or the document.
 - Uncommitted changes are **not** carried over. If the change concerns a file that has uncommitted changes, that is a reason to ask (§10.3).
-- **Registry**: `worktrees.json` in Runa's folder records every worktree Runa made (path, repository, branch, start commit, created, last used, the order it was made for). Entries whose folder is gone are dropped.
+- **Registry**: `worktrees.json` in Runa's folder records every worktree Runa made (path, repository, branch, start commit, created, last used, what it was made for). Entries whose folder is gone are dropped.
 
 ### 10.3 Where a change goes
 
@@ -262,9 +262,11 @@ One pure function, `ChangeTargetPolicy.decide`, tested as a table. Inputs: the o
 |---|---|---|
 | Typing | any | here: the file that is open |
 | Writing tool | any | here: a proposal in the open document |
-| Order | document in a linked worktree | here |
+| Order | document in a linked worktree | here (with another session there: ask) |
+| Order | main working copy without a branch | ask |
 | Order | main working copy, on a feature branch, nothing in the way | here |
 | Order | main working copy, on the default branch, touches more than the open document | new worktree |
+| Order | main working copy, on the default branch, touches only the open document | here |
 | Order | another session of Runa's is running in this worktree | new worktree |
 | Order | the files concerned have uncommitted changes, or the signals above disagree | ask |
 | any | plain folder (no git) | here |
@@ -277,15 +279,17 @@ One pure function, `ChangeTargetPolicy.decide`, tested as a table. Inputs: the o
 
 `WorktreeCleaner` runs at launch, when the app becomes active (at most every few minutes) and after pull and push. It is the **one exception** to "git only on a click", and it only ever touches worktrees from the registry.
 
-A worktree of Runa's is removed when it is **clean** and one of these holds:
+A worktree of Runa's is removed when it is **clean**, was not used for an hour, and one of these holds:
 
-- its branch is merged into the default branch (ancestor of it as known locally);
-- its upstream branch is gone on the remote (as of the last fetch) and it has no commits that are on no remote;
-- it has no commits of its own and was not used for a day.
+- it has commits of its own, all of them are on a remote, and its branch is merged into the default branch (ancestor of it as known locally);
+- its upstream branch is gone on the remote (as of the last fetch) and all its commits are on a remote;
+- it is **empty**: the head is still the start commit, and it was not used for a day. A new branch is always an ancestor of the default branch, so "merged" alone does not count here.
 
-Never removed automatically: a worktree with uncommitted files or with commits that are on no remote; the current one; one in which a terminal tab or an order runs; one with an open document that has unsaved edits. Such a worktree is offered for removal after a week unused, listing what would be lost.
+**Clean** means: no uncommitted file, no new file, and no Markdown that git ignores (`CLAUDE.local.md`). Git removes ignored files with the worktree without a word. Markdown in the folders of tools (`node_modules`, `.build` …) does not count. Other ignored files, such as build output, go with the worktree.
 
-Removal is `git worktree remove <path>` (never `--force` without the user's explicit yes), then `git branch -d` for its branch (the safe delete: git refuses if unmerged), then `git worktree prune`. Only paths inside Runa's folder are ever deleted by Runa.
+Never removed automatically: a worktree with uncommitted files or with commits that are on no remote; one that is locked or on another branch than Runa gave it; the current one; one in which a terminal tab, an order or another process of the user runs (`lsof`); one with an open document. If Runa cannot find something out, the worktree stays. Such a worktree is offered for removal after a week unused, listing what would be lost.
+
+Removal is `git worktree remove <path>` (never `--force` without the user's explicit yes), then `git branch -d` for its branch (the safe delete: git refuses if unmerged). There is no `git worktree prune`: it would also drop the entries of the user's worktrees on a disk that is not connected. Only paths inside Runa's folder are ever deleted by Runa.
 
 **Foreign worktrees** (made by the user, Claude Code, Sylvra, Mina) are never removed automatically. *Remove Worktree…* on a click runs `git worktree remove` without `--force` and shows git's message if it refuses.
 

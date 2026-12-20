@@ -53,12 +53,17 @@ enum QuickOpenFilter {
 public struct QuickOpenView: View {
     private let items: [QuickOpenItem]
     private let recent: [String]
+    private let prompt: LocalizedStringKey
     private let close: () -> Void
     @State private var query = ""
     @State private var selection = 0
     @FocusState private var isFocused: Bool
 
-    public init(items: [QuickOpenItem], recent: [String], close: @escaping () -> Void) {
+    public init(
+        items: [QuickOpenItem], recent: [String], prompt: LocalizedStringKey = "Open a file or run a command",
+        close: @escaping () -> Void
+    ) {
+        self.prompt = prompt
         self.items = items
         self.recent = recent
         self.close = close
@@ -67,7 +72,7 @@ public struct QuickOpenView: View {
     public var body: some View {
         let shown = QuickOpenFilter.items(items, recent: recent, query: query)
         VStack(spacing: 0) {
-            TextField("Open a file or run a command", text: $query)
+            TextField(prompt, text: $query)
                 .textFieldStyle(.plain)
                 .font(.title3)
                 .padding(14)

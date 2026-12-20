@@ -1,0 +1,192 @@
+import Foundation
+import Observation
+import Platform
+import RunaCore
+
+/// Runa's own worktrees: creates them, remembers them and tidies them up.
+@MainActor
+@Observable
+public final class WorktreesModel {
+    /// What a removal on a click would do, for the sheet.
+    public struct Removal: Identifiable, Sendable {
+        public let worktree: Worktree
+        public let repository: URL
+        /// `nil`: somebody else made the worktree.
+        public let record: WorktreeRecord?
+        public let contents: WorktreeContents
+        /// Terminal tabs that close with it.
+        public let sessions: Int
+
+        public var id: String { worktree.id }
+    }
+
+    /// The worktrees that Runa made, the last used one first.
+    public private(set) var records: [WorktreeRecord]
+    /// Not used for a week, and a removal would lose something.
+    public private(set) var offered: Set<String> = []
+    public private(set) var isWorking = false
+    public var errorMessage: String?
+
+    /// Wired by the app: the current worktree, one with a terminal tab or an open document.
+    @ObservationIgnored public var isInUse: (URL) -> Bool = { _ in true }
+    @ObservationIgnored public var sessionCount: (URL) -> Int = { _ in 0 }
+    @ObservationIgnored public var afterChange: () async -> Void = {}
+
+    @ObservationIgnored let service: WorktreeService
+    @ObservationIgnored private let lister: any WorktreeListing
+    @ObservationIgnored private let store: JSONStore<[WorktreeRecord]>
+    @ObservationIgnored private var lastCleanup: Date?
+
+    /// The automatic cleanup runs at most this often.
+    private static let cleanupInterval: TimeInterval = 5 * 60
+
+    public init(
+        service: WorktreeService = WorktreeService(), lister: any WorktreeListing = GitWorktreeLister(),
+        directory: URL = AppSupport.directory
+    ) {
+        self.service = service
+        self.lister = lister
+        store = JSONStore(name: "worktrees.json", directory: directory)
+        records = store.load() ?? []
+    }
+
+    public func record(for root: URL) -> WorktreeRecord? { records.first { $0.path == root.path } }
+
+    /// How the sidebar shows Runa's worktrees.
+    public var marks: [String: WorktreeMark] {
+        Dictionary(
+            records.map { ($0.path, offered.contains($0.path) ? .unusedWithWork : .madeByRuna) },
+            uniquingKeysWith: { first, _ in first })
+    }
+
+    /// The branch name that the sheet shows before it creates anything.
+    public func branchPreview(_ purpose: String) -> String { BranchSlug.branch(for: purpose) }
+
+    // MARK: Create and use
+
+    public func create(for purpose: String, from start: URL, repository: URL) async -> WorktreeRecord? {
+        guard !isWorking else { return nil }
+        isWorking = true
+        defer { isWorking = false }
+        do {
+            let record = try await service.create(for: purpose, from: start, repository: repository)
+            records.insert(record, at: 0)
+            save()
+            await afterChange()
+            return record
+        } catch {
+            errorMessage = error.localizedDescription
+            return nil
+        }
+    }
+
+    /// The time of the last use decides when the cleanup may take a worktree.
+    public func markUsed(_ root: URL, now: Date = .now) {
+        guard let index = records.firstIndex(where: { $0.path == root.path }) else { return }
+        offered.remove(root.path)
+        guard now.timeIntervalSince(records[index].lastUsed) > 60 else { return }
+        records[index].lastUsed = now
+        save()
+    }
+
+    // MARK: Remove on a click
+
+    public func prepareRemoval(of worktree: Worktree, repository: URL) async -> Removal {
+        Removal(
+            worktree: worktree, repository: repository, record: record(for: worktree.url),
+            contents: await service.contents(of: worktree.url), sessions: sessionCount(worktree.url))
+    }
+
+    /// Removes what the sheet showed, and nothing that came later.
+    public func remove(_ removal: Removal) async -> Bool {
+        guard !isWorking else { return false }
+        isWorking = true
+        defer { isWorking = false }
+        do {
+            guard await service.contents(of: removal.worktree.url) == removal.contents else {
+                throw WorktreeError.changedMeanwhile
+            }
+            if let record = removal.record {
+                try await service.remove(record, force: !removal.contents.lostFiles.isEmpty)
+                forget(record)
+            } else {
+                try await service.removeForeign(removal.worktree, repository: removal.repository)
+            }
+            await afterChange()
+            return true
+        } catch {
+            errorMessage = error.localizedDescription
+            return false
+        }
+    }
+
+    // MARK: Clean up
+
+    /// Removes Runa's finished worktrees (specs/architecture.md §10.4). The only git action without a click.
+    /// Returns the branches of the removed worktrees.
+    @discardableResult
+    public func cleanUp(isRequested: Bool = false, now: Date = .now) async -> [String] {
+        if !isRequested, let lastCleanup, now.timeIntervalSince(lastCleanup) < Self.cleanupInterval { return [] }
+        guard !isWorking else { return [] }
+        isWorking = true
+        defer { isWorking = false }
+        lastCleanup = now
+        var removed: [String] = []
+        for record in records {
+            // The repository can lie on a disk that is not connected now.
+            guard let trees = await lister.worktrees(of: record.repositoryURL) else { continue }
+            guard FileManager.default.fileExists(atPath: record.path) else {
+                forget(record)
+                continue
+            }
+            guard let worktree = trees.first(where: { $0.url.path == record.path }), !worktree.isLocked else {
+                continue
+            }
+            if await cleanUp(record, now: now) { removed.append(record.branch) }
+        }
+        if !removed.isEmpty { await afterChange() }
+        return removed
+    }
+
+    private func cleanUp(_ record: WorktreeRecord, now: Date) async -> Bool {
+        let contents = await service.contents(of: record.url)
+        // After each wait the user can have opened the worktree: ask again, with the latest record.
+        switch decide(record, contents, now) {
+        case .keep: offered.remove(record.path)
+        case .offer: offered.insert(record.path)
+        case .remove:
+            offered.remove(record.path)
+            guard await !service.hasProcess(in: record.url), decide(record, contents, now) == .remove else {
+                return false
+            }
+            do {
+                // Without `--force`: git checks once more for files that came meanwhile.
+                try await service.remove(record)
+                forget(record)
+                return true
+            } catch {
+                RunaLog.logger("worktrees").error("Cleanup failed: \(error.localizedDescription, privacy: .private)")
+            }
+        }
+        return false
+    }
+
+    private func decide(_ record: WorktreeRecord, _ contents: WorktreeContents, _ now: Date) -> CleanupPolicy.Decision {
+        guard let latest = self.record(for: record.url) else { return .keep }
+        return CleanupPolicy.decide(latest, contents: contents, isInUse: isInUse(latest.url), now: now)
+    }
+
+    private func forget(_ record: WorktreeRecord) {
+        records.removeAll { $0.path == record.path }
+        offered.remove(record.path)
+        save()
+    }
+
+    private func save() {
+        do {
+            try store.save(records)
+        } catch {
+            RunaLog.logger("worktrees").error("Saving failed: \(error.localizedDescription, privacy: .public)")
+        }
+    }
+}

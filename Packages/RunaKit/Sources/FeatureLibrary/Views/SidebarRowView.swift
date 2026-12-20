@@ -5,6 +5,8 @@ import SwiftUI
 /// One row of the library (pure).
 struct SidebarRowView: View {
     let row: SidebarRow
+    /// Set for a worktree that Runa made.
+    var mark: WorktreeMark?
     let toggle: () -> Void
 
     var body: some View {
@@ -46,7 +48,9 @@ struct SidebarRowView: View {
         case .repository: Image(systemName: "shippingbox").foregroundStyle(RunaColor.brandPrimary)
         case .worktree(_, let worktree, let isCurrent, _):
             Image(systemName: worktree.isMain ? "house" : "arrow.triangle.branch")
-                .foregroundStyle(isCurrent ? RunaColor.brandPrimary : .secondary)
+                .foregroundStyle(isCurrent || mark != nil ? RunaColor.brandPrimary : .secondary)
+                .padding(.horizontal, 2)
+                .background(mark == nil ? .clear : RunaColor.brandTint, in: RoundedRectangle(cornerRadius: 4))
         case .directory: Image(systemName: "folder").foregroundStyle(.secondary)
         case .file: Image(systemName: "doc.text").foregroundStyle(.secondary)
         case .empty: EmptyView()
@@ -67,7 +71,13 @@ struct SidebarRowView: View {
         switch row.kind {
         case .repository(let folder, let isMissing, _):
             isMissing ? String(localized: "This folder is gone: \(folder.url.path)") : folder.url.path
-        case .worktree(_, let worktree, _, _): worktree.url.path
+        case .worktree(_, let worktree, _, _):
+            switch mark {
+            case .madeByRuna: String(localized: "Made by Runa. It goes after the work is merged and pushed.")
+            case .unusedWithWork:
+                String(localized: "Not used for a week. It has files or commits that a removal would lose.")
+            case nil: worktree.url.path
+            }
         case .directory(_, let path, _, _): path
         case .file(let document, _): document.path
         case .empty(let root): root.path
@@ -95,6 +105,10 @@ struct SidebarRowView: View {
         case .repository(_, _, let status):
             if let status { StatusBadge(status: status, showsBranch: true) }
         case .worktree(_, _, _, let status):
+            if mark == .unusedWithWork {
+                Image(systemName: "clock.badge.exclamationmark").foregroundStyle(RunaColor.accentEmber)
+                    .accessibilityLabel("Not used for a week")
+            }
             if let status { StatusBadge(status: status, showsBranch: false) }
         case .directory(_, _, _, let hasChanges):
             if hasChanges {

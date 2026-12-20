@@ -44,6 +44,14 @@ public struct Worktree: Identifiable, Hashable, Sendable {
     public var displayName: String { branch ?? url.lastPathComponent }
 }
 
+/// How Runa marks a worktree that it made itself.
+public enum WorktreeMark: Hashable, Sendable {
+    /// It tidies itself away.
+    case madeByRuna
+    /// Not used for a week. A removal would lose files or commits, so the user decides.
+    case unusedWithWork
+}
+
 /// A folder or a Markdown file in the tree of one working copy.
 public struct FileNode: Identifiable, Hashable, Sendable {
     /// Path relative to the working copy.

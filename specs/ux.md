@@ -238,8 +238,8 @@ One window, few panes:
 ## 14. Worktrees
 
 - **Always in view**: the breadcrumb's worktree part shows `branch` (and a mark when it is a worktree of Runa's). The window title carries it too, so two windows of the same file in different worktrees can be told apart.
-- **Switching** (breadcrumb menu, sidebar, ⌥⌘W): lists the repository's worktrees with branch, changes and age. Picking one makes it current and opens the same path there if it exists, else its `README.md` or nothing.
-- **The same file elsewhere**: the breadcrumb menu marks worktrees in which this file differs; *Compare with…* shows the two side by side as a diff.
+- **Switching** (breadcrumb menu, sidebar, ⌥⌘W): lists the repository's worktrees by branch. Picking one makes it current and opens the same path there if it exists, else its `README.md` or nothing. Opening a document in another worktree makes that worktree current too.
+- **The same file elsewhere**: the breadcrumb menu marks worktrees in which this file differs; *Compare with* shows the difference, like the commit sheet.
 - **A change needs a place.** Typing needs none. For an order (§15), Runa decides by the rules of `architecture.md` §10.3 and shows the decision before it starts, as one line above the chat field: *In a new worktree `runa/export-spec`* or *Here on `feature/export`*, with *Change*. Only when in doubt it asks first, in a sheet:
 
   > **Where should this change go?**
@@ -247,9 +247,9 @@ One window, few panes:
   > `New Worktree` · `Here on main` · ☐ Remember for this repository
 
 - **After an order in a new worktree**, Runa makes that worktree current, so the result is what you see. The breadcrumb leads back.
-- **Tidying up is silent.** When a worktree of Runa's has gone (merged, or empty), the row slides out; if it was current, the main working copy becomes current and a short note says why. Nothing to confirm.
-- **Something would be lost**: Runa never removes such a worktree by itself. After a week unused it shows a quiet ember mark on the row; *Remove Worktree…* lists the uncommitted files and unpushed commits and asks.
-- **Foreign worktrees** look the same but carry no tint; *Remove Worktree…* is available on a click and says whose it probably is (by its path).
+- **Tidying up is silent.** When a worktree of Runa's has gone (merged, or empty), the row slides out. The current worktree never goes by itself. Nothing to confirm.
+- **Something would be lost**: Runa never removes such a worktree by itself. After a week unused it shows a quiet ember mark on the row; *Remove Worktree…* lists the uncommitted files, the ignored Markdown files and the unpushed commits, and asks.
+- **Foreign worktrees** look the same but carry no tint; *Remove Worktree…* is available on a click and says that Runa did not make it. Git refuses if files would be lost.
 
 ## 15. Claude
 

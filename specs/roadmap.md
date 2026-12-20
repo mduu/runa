@@ -8,13 +8,13 @@ Status: ✅ done · 🚧 in progress · ⏳ open
 |---|---|---|
 | C | Concept: project idea, architecture, UX, roadmap (extended on the same day by worktrees, Claude and the terminal) | ✅ |
 | M0 | Project skeleton: Xcode project, `RunaKit` package with the slices, lint, CI, scripts, `LICENSE`, `CONTRIBUTING.md` (all adapted from Sylvra); the app starts with an empty window | ✅ |
-| M1 | Three checks before building on them: the editor engine, Mermaid in the text, and the limits of the Claude Code CLI (see below) *Done: M1a, M1b. Open: M1c.* | 🚧 |
+| M1 | Three checks before building on them: the editor engine, Mermaid in the text, and the limits of the Claude Code CLI (see below) | ✅ |
 | M2 | Library: add and remove repositories and folders, their worktrees as a level (read from git, kept current), the tree of Markdown files per worktree (ignore rules from git), live updates from disk, remembered state; a selected file shows read-only | ✅ |
 | M3 | Editor: live preview, source mode, lock, autosave, round trip rule with its tests, changes on disk (reload, banner), find, links between documents, images, code highlighting, frontmatter | ✅ |
 | M4 | Diagrams: Mermaid in place, cache, light and dark, zoom window, errors | ✅ |
 | M5 | Finding: ⌘K (files and commands), search in all folders, outline, back and forward | ✅ |
 | M6 | Git: status in the tree and per worktree, commit sheet with the changes, pull with rebase, push, activity indicator, errors, rebase in progress | ✅ |
-| M7 | Worktrees: the current worktree and switching, the same file in another worktree, creating worktrees in Runa's folder, where a change goes (policy as a tested table, the question when in doubt), registry and automatic cleanup, removing on a click *Done: the current worktree and switching. The rest is open.* | 🚧 |
+| M7 | Worktrees: the current worktree and switching, the same file in another worktree, creating worktrees in Runa's folder, where a change goes (policy as a tested table), registry and automatic cleanup, removing on a click. *The question when in doubt and the setting per repository come with the orders in M9.* | ✅ |
 | M8 | Terminal: panel with tabs (SwiftTerm, setup from Sylvra), starts in the current worktree, clickable Markdown paths, *Open in Claude Code*, external terminal *Done: all but clickable Markdown paths.* | 🚧 |
 | M9 | Claude: provider for the local CLI (from Sylvra), writing tools with proposals in place, chat with questions and orders, AI accent on changed parts, undo of an order, commit message draft, usage rings | ⏳ |
 | M10 | Files: new file and folder, rename, move, Trash; Reveal in Finder, Copy Path; `open -a Runa <file>` *Done: new file, rename, Trash, Reveal in Finder, Copy Path, `open -a Runa`. Open: new folder, move.* | 🚧 |
@@ -109,3 +109,19 @@ Version 0.1 (2026-12-20):
 - **One main window** in 0.1. The find and scroll requests of the engine go to all editors of the app, so a second window needs a change first.
 - **Rename and new file use a small sheet**, not a row in the tree.
 - **The ASD-STE100 skill** is a copy of danyuchn/asd-ste100-skill 0.4.1 in `.claude/skills/`, so that each agent has the same version.
+
+Worktrees (M7, 2026-12-20):
+
+- **Cleanup is stricter than the first proposal** (`architecture.md` §10.4). A new worktree does not count as merged. Merged work must also be on a remote. Markdown that git ignores holds a worktree. A process of the user in the folder holds it too.
+- **No `git worktree prune`**: it would also drop the user's entries on a disk that is not connected.
+- **The worktree of the open document is the current one**, also after a click on a file in another worktree.
+- **Compare** shows one diff, not two columns.
+- **The rules for an order in doubt**: a linked worktree with another session and a main working copy without a branch lead to the question.
+
+Claude Code CLI (M1c, 2026-12-20, version 2.1.353, short runs with the smallest model in throwaway repositories):
+
+- **Subscription: works.** Without `ANTHROPIC_API_KEY` the CLI uses its own login (`apiKeySource` is `none`).
+- **Markdown only: holds.** `--restricted`, `--permission-mode dontAsk`, `--tools Read,Grep,Glob,Edit,Write` and allow rules for `*.md` and `*.markdown`. The CLI refused a text file, a Swift file, paths outside the folder (also to read), a path through a symbolic link, `.git/` and `.claude/`. It wrote the permitted Markdown file.
+- **Consequence**: an order cannot change skills in `.claude/`. The CLI protects that folder. Such changes belong in the terminal.
+- **Pre-images: from the tool events.** Each result of `Edit` and `Write` has `originalFile`, the text from before. It is `null` for a new file.
+- **Streaming: works.** Text deltas, tool calls and the limits (`rate_limit_event`) arrive while the run continues. The 5-hour window is not in each report.

@@ -1,7 +1,9 @@
 import FeatureTerminal
+import FeatureWorktrees
 import SwiftUI
 
 struct SettingsView: View {
+    let worktrees: WorktreesModel
     @AppStorage(AppSettings.appearance) private var appearance = AppearanceSetting.auto
     @AppStorage(AppSettings.openInSource) private var openInSource = false
     @AppStorage(AppSettings.openLocked) private var openLocked = false
@@ -33,6 +35,11 @@ struct SettingsView: View {
                     Stepper("\(Int(terminalFontSize)) pt", value: $terminalFontSize, in: TerminalPreferences.fontSizes)
                 }
                 Toggle("Use the left Option key as Meta", isOn: $leftOptionIsMeta)
+            }
+            Section("Runa's Worktrees") {
+                WorktreeRecordsView(records: worktrees.records, isWorking: worktrees.isWorking) {
+                    Task { await worktrees.cleanUp(isRequested: true) }
+                }
             }
         }
         .formStyle(.grouped)

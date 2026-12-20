@@ -28,6 +28,6 @@ struct RunaApp: App {
             .restorationBehavior(.disabled)
             .commandsRemoved()
 
-        Settings { SettingsView() }
+        Settings { SettingsView(worktrees: delegate.model.worktrees) }
     }
 }

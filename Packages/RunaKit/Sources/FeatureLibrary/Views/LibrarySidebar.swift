@@ -7,6 +7,8 @@ import SwiftUI
 public struct LibraryActions {
     public var open: (DocumentID) -> Void
     public var makeCurrent: (Worktree, LibraryFolder) -> Void
+    public var newWorktree: (LibraryFolder) -> Void
+    public var removeWorktree: (Worktree, LibraryFolder) -> Void
     public var addFolder: () -> Void
     public var newFile: (_ root: URL, _ directory: String) -> Void
     public var rename: (DocumentID) -> Void
@@ -16,13 +18,16 @@ public struct LibraryActions {
 
     public init(
         open: @escaping (DocumentID) -> Void, makeCurrent: @escaping (Worktree, LibraryFolder) -> Void,
-        addFolder: @escaping () -> Void,
+        newWorktree: @escaping (LibraryFolder) -> Void,
+        removeWorktree: @escaping (Worktree, LibraryFolder) -> Void, addFolder: @escaping () -> Void,
         newFile: @escaping (URL, String) -> Void, rename: @escaping (DocumentID) -> Void,
         trash: @escaping (DocumentID) -> Void, openTerminal: @escaping (URL) -> Void,
         openClaude: @escaping (URL) -> Void
     ) {
         self.open = open
         self.makeCurrent = makeCurrent
+        self.newWorktree = newWorktree
+        self.removeWorktree = removeWorktree
         self.addFolder = addFolder
         self.newFile = newFile
         self.rename = rename
@@ -36,10 +41,14 @@ public struct LibraryActions {
 public struct LibrarySidebar: View {
     @Bindable private var model: LibraryModel
     private let openDocument: DocumentID?
+    private let marks: [String: WorktreeMark]
     private let actions: LibraryActions
     @State private var selection: String?
 
-    public init(model: LibraryModel, openDocument: DocumentID?, actions: LibraryActions) {
+    public init(
+        model: LibraryModel, openDocument: DocumentID?, marks: [String: WorktreeMark], actions: LibraryActions
+    ) {
+        self.marks = marks
         self.model = model
         self.openDocument = openDocument
         self.actions = actions
@@ -49,7 +58,7 @@ public struct LibrarySidebar: View {
         let rows = model.rows
         List(selection: $selection) {
             ForEach(rows) { row in
-                SidebarRowView(row: row, toggle: { toggle(row) })
+                SidebarRowView(row: row, mark: mark(of: row), toggle: { toggle(row) })
                     .contextMenu { menu(for: row) }
             }
         }
@@ -84,6 +93,11 @@ public struct LibrarySidebar: View {
         .padding(10)
     }
 
+    private func mark(of row: SidebarRow) -> WorktreeMark? {
+        if case .worktree(_, let worktree, _, _) = row.kind { return marks[worktree.url.path] }
+        return nil
+    }
+
     private func select(_ row: SidebarRow) {
         switch row.kind {
         case .file(let document, _):
@@ -110,7 +124,12 @@ public struct LibrarySidebar: View {
     @ViewBuilder private func menu(for row: SidebarRow) -> some View {
         switch row.kind {
         case .repository(let folder, let isMissing, _):
-            if !isMissing { rootItems(model.currentRoot(of: folder)) }
+            if !isMissing {
+                rootItems(model.currentRoot(of: folder))
+                if model.currentWorktree(of: folder) != nil {
+                    Button("New Worktree…") { actions.newWorktree(folder) }
+                }
+            }
             Divider()
             Button("Move Up") { model.move(folder, by: -1) }
             Button("Move Down") { model.move(folder, by: 1) }
@@ -118,6 +137,10 @@ public struct LibrarySidebar: View {
         case .worktree(let folder, let worktree, let isCurrent, _):
             Button("Make Current") { actions.makeCurrent(worktree, folder) }.disabled(isCurrent)
             rootItems(worktree.url)
+            if !worktree.isMain {
+                Divider()
+                Button("Remove Worktree…") { actions.removeWorktree(worktree, folder) }
+            }
         case .directory(let root, let path, _, _):
             Button("New File…") { actions.newFile(root, path) }
             Button("Reveal in Finder") { reveal(root.appending(path: path)) }

@@ -5,6 +5,7 @@ import FeatureGit
 import FeatureLibrary
 import FeatureSearch
 import FeatureTerminal
+import FeatureWorktrees
 import RunaCore
 import SwiftUI
 
@@ -45,6 +46,7 @@ struct RootScreen: View {
         .sheet(item: $model.fileRequest) { request in
             FileNameSheet(request: request) { name in await model.finish(request, name: name) }
         }
+        .modifier(WorktreeSheets(model: model))
         .alert("Runa", isPresented: presence($model.errorMessage)) {
             Button("OK") {}
         } message: {
@@ -73,10 +75,12 @@ struct RootScreen: View {
             SearchSidebar(model: model.search) { model.open($0) }
         } else {
             LibrarySidebar(
-                model: model.library, openDocument: model.document.document,
+                model: model.library, openDocument: model.document.document, marks: model.worktrees.marks,
                 actions: LibraryActions(
                     open: { id in Task { await model.show(id) } },
                     makeCurrent: { model.switchWorktree($0, in: $1) },
+                    newWorktree: { model.requestNewWorktree(in: $0) },
+                    removeWorktree: { model.requestRemoval(of: $0, in: $1) },
                     addFolder: { model.chooseFolder() },
                     newFile: { model.fileRequest = .create(root: $0, directory: $1) },
                     rename: { model.fileRequest = .rename($0) }, trash: { model.moveToTrash($0) },
@@ -131,59 +135,27 @@ struct RootScreen: View {
 
     @ViewBuilder private var quickOpen: some View {
         if model.isQuickOpenPresented {
-            ZStack(alignment: .top) {
-                Color.black.opacity(0.001).onTapGesture { model.isQuickOpenPresented = false }
-                QuickOpenView(items: model.quickOpenItems, recent: model.recent.map(\.url.path)) {
-                    model.isQuickOpenPresented = false
-                }
-                .padding(.top, 60)
+            palette($model.isQuickOpenPresented) { close in
+                QuickOpenView(items: model.quickOpenItems, recent: model.recent.map(\.url.path), close: close)
             }
+        } else if model.isWorktreePickerPresented {
+            palette($model.isWorktreePickerPresented) { close in
+                QuickOpenView(items: model.worktreeItems, recent: [], prompt: "Switch to a worktree", close: close)
+            }
+        }
+    }
+
+    private func palette(
+        _ isPresented: Binding<Bool>, @ViewBuilder content: (@escaping () -> Void) -> some View
+    ) -> some View {
+        ZStack(alignment: .top) {
+            Color.black.opacity(0.001).onTapGesture { isPresented.wrappedValue = false }
+            content { isPresented.wrappedValue = false }.padding(.top, 60)
         }
     }
 
     private func presence<Value>(_ value: Binding<Value?>) -> Binding<Bool> {
         Binding(get: { value.wrappedValue != nil }, set: { if !$0 { value.wrappedValue = nil } })
-    }
-}
-
-/// Where the document is: repository, worktree and path. The worktree part is the switcher.
-private struct BreadcrumbBar: View {
-    let model: AppModel
-    let document: DocumentID
-
-    var body: some View {
-        HStack(spacing: 6) {
-            if let place = model.library.location(of: document.root) {
-                Text(place.folder.name).fontWeight(.medium)
-                if let worktree = place.worktree {
-                    separator
-                    Menu {
-                        ForEach(model.library.worktrees[place.folder.id]?.filter { !$0.isStale } ?? []) { other in
-                            Button(other.displayName, systemImage: other.id == worktree.id ? "checkmark" : "") {
-                                model.switchWorktree(other, in: place.folder)
-                            }
-                            .disabled(other.id == worktree.id)
-                        }
-                    } label: {
-                        Label(worktree.displayName, systemImage: "arrow.triangle.branch")
-                    }
-                    .menuStyle(.borderlessButton)
-                    .fixedSize()
-                    .help("Switch the worktree")
-                }
-                separator
-            }
-            Text(document.path).foregroundStyle(.secondary).lineLimit(1).truncationMode(.head)
-            Spacer(minLength: 8)
-            if model.document.isLocked { Label("Locked", systemImage: "lock.fill").foregroundStyle(.secondary) }
-        }
-        .font(.callout)
-        .padding(.horizontal, 14)
-        .padding(.vertical, 6)
-    }
-
-    private var separator: some View {
-        Image(systemName: "chevron.right").font(.caption2).foregroundStyle(.tertiary)
     }
 }
 

@@ -70,6 +70,14 @@ struct RunaCommands: Commands {
         Button("Push") { if let root { Task { await model.git.push(root) } } }
             .keyboardShortcut("p", modifiers: [.option, .command]).disabled(isOff)
         Divider()
+        Button("New Worktree…") { model.requestNewWorktree() }.disabled(model.currentPlace == nil)
+        Button("Switch Worktree…") { model.isWorktreePickerPresented.toggle() }
+            .keyboardShortcut("w", modifiers: [.option, .command]).disabled(model.currentPlace == nil)
+        Button("Remove Worktree…") {
+            if let place = model.currentPlace { model.requestRemoval(of: place.worktree, in: place.folder) }
+        }
+        .disabled(model.currentPlace?.worktree.isMain != false)
+        Divider()
         Button("New Terminal Tab") { if let root { model.terminal.openTab(directory: root) } }
             .keyboardShortcut("`", modifiers: [.control, .shift]).disabled(root == nil)
         Button("Open in Claude Code") { if let root { model.terminal.openClaude(in: root) } }.disabled(root == nil)

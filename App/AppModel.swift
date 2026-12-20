@@ -18,13 +18,18 @@ final class AppModel {
     let document: DocumentModel
     let git: GitModel
     let terminal: TerminalModel
+    let worktrees = WorktreesModel()
     let search = SearchModel()
     let diagrams = MermaidRenderer()
 
     var isQuickOpenPresented = false
+    var isWorktreePickerPresented = false
     var isInspectorPresented = false
     var commitRoot: CommitRoot?
     var fileRequest: FileRequest?
+    var newWorktree: NewWorktree?
+    var removal: WorktreesModel.Removal?
+    var comparison: Comparison?
     var errorMessage: String?
 
     private(set) var recent: [DocumentID] = []
@@ -70,7 +75,9 @@ final class AppModel {
         git.afterAction = { [weak self] root in
             await self?.document.checkDisk()
             await self?.library.refresh(root: root)
+            self?.tidyWorktrees(isRequested: true)
         }
+        wireWorktrees()
         search.documents = { [weak self] in self?.library.allDocuments ?? [] }
     }
 
@@ -84,23 +91,33 @@ final class AppModel {
             await show(last)
         }
         presentLaunchViews()
+        tidyWorktrees()
     }
 
     /// `--show <view>`: a view to show at launch (used by scripts/screenshot.sh).
     private func presentLaunchViews() {
+        let views: [String: () -> Void] = [
+            "source": { self.document.mode = .source },
+            "outline": { self.isInspectorPresented = true },
+            "terminal": { self.terminal.show() },
+            "quickopen": { self.isQuickOpenPresented = true },
+            "find": { self.document.isFindPresented = true },
+            "search": { self.search.isPresented = true },
+            "commit": { self.commitRoot = self.currentRoot.map(CommitRoot.init(url:)) },
+            "worktrees": { self.isWorktreePickerPresented = true },
+            "new-worktree": { self.requestNewWorktree() },
+            "remove-worktree": {
+                if let place = self.currentPlace { self.requestRemoval(of: place.worktree, in: place.folder) }
+            },
+            "compare": {
+                let trees = self.currentPlace.flatMap { self.library.worktrees[$0.folder.id] } ?? []
+                if let other = trees.last(where: { $0.url.path != self.currentRoot?.path }) {
+                    self.compare(with: other)
+                }
+            },
+        ]
         let arguments = CommandLine.arguments
-        for index in arguments.indices where arguments[index] == "--show" && arguments.indices.contains(index + 1) {
-            switch arguments[index + 1] {
-            case "source": document.mode = .source
-            case "outline": isInspectorPresented = true
-            case "terminal": terminal.show()
-            case "quickopen": isQuickOpenPresented = true
-            case "find": document.isFindPresented = true
-            case "search": search.isPresented = true
-            case "commit": commitRoot = currentRoot.map(CommitRoot.init(url:))
-            default: break
-            }
-        }
+        for (flag, view) in zip(arguments, arguments.dropFirst()) where flag == "--show" { views[view]?() }
     }
 
     /// `--open <path>`: folders and files to open at launch (used by scripts/screenshot.sh).
@@ -140,6 +157,14 @@ final class AppModel {
         await document.open(id, locked: defaults.bool(forKey: AppSettings.openLocked))
         guard document.document == id else { return }
         library.pinnedRoot = id.root
+        worktrees.markUsed(id.root)
+        // The worktree of the open document is the current one: its files, its git state, its terminal.
+        if let place = library.location(of: id.root), let worktree = place.worktree,
+            library.currentRoot(of: place.folder).path != id.root.path
+        {
+            await library.makeCurrent(worktree, in: place.folder)
+            guard document.document == id else { return }
+        }
         library.reveal(id)
         terminal.defaultDirectory = id.root
         terminal.defaultTitle = locationTitle
@@ -208,18 +233,11 @@ final class AppModel {
         }
     }
 
-    /// Makes a worktree current and opens the same file there, if it exists.
-    func switchWorktree(_ worktree: Worktree, in folder: LibraryFolder) {
-        Task {
-            let old = document.document
-            let wasHere = old.map { library.location(of: $0.root)?.folder.id == folder.id } ?? false
-            await library.makeCurrent(worktree, in: folder)
-            guard wasHere, let old else { return }
-            let paths = library.roots[worktree.url.path]?.paths ?? []
-            if let path = [old.path, "README.md"].first(where: paths.contains) {
-                await show(DocumentID(root: worktree.url, path: path))
-            }
-        }
+    /// Takes the documents of removed worktrees out of the history.
+    func dropGoneDocuments() {
+        let current = history.indices.contains(historyIndex) ? history[historyIndex] : nil
+        history.removeAll { $0 != current && !FileManager.default.fileExists(atPath: $0.root.path) }
+        historyIndex = current.flatMap { history.lastIndex(of: $0) } ?? history.count - 1
     }
 
     // MARK: Files
@@ -307,6 +325,14 @@ extension AppModel {
         ]
         if currentRoot != nil {
             items.append(.command(String(localized: "New File…"), symbol: "doc.badge.plus") { self.requestNewFile() })
+        }
+        if currentPlace != nil {
+            items += [
+                .command(String(localized: "Switch Worktree…"), symbol: "arrow.triangle.branch") {
+                    self.isWorktreePickerPresented = true
+                },
+                .command(String(localized: "New Worktree…"), symbol: "plus") { self.requestNewWorktree() },
+            ]
         }
         if let root = gitRoot {
             items += [

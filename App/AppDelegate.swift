@@ -17,6 +17,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         Task {
             await model.document.checkDisk()
             await model.library.refreshAll()
+            model.tidyWorktrees()
         }
     }
 
