@@ -104,28 +104,11 @@ public struct WorktreeService: Sendable {
         return result
     }
 
-    /// The name of the default branch: `origin/HEAD`, else `main` or `master`.
-    public func defaultBranch(in root: URL) async -> String? {
-        if let head = try? await read(["symbolic-ref", "--quiet", "--short", "refs/remotes/origin/HEAD"], in: root),
-            head.hasPrefix("origin/")
-        {
-            return String(head.dropFirst("origin/".count))
-        }
-        for name in ["main", "master"] {
-            for ref in ["refs/heads/" + name, "refs/remotes/origin/" + name] where await exists(ref, in: root) {
-                return name
-            }
-        }
-        return nil
-    }
+    public func defaultBranch(in root: URL) async -> String? { await git.defaultBranch(in: root) }
 
     private func defaultBranches(in root: URL) async -> [String] {
         guard let name = await defaultBranch(in: root) else { return [] }
         return ["refs/remotes/origin/" + name, "refs/heads/" + name]
-    }
-
-    private func exists(_ ref: String, in root: URL) async -> Bool {
-        (try? await git.read(["rev-parse", "--verify", "--quiet", ref], in: root)) != nil
     }
 
     /// True when a process of the user works in the worktree, for example a shell in an external terminal. Also true

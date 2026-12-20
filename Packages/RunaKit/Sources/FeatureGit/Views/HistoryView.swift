@@ -14,7 +14,7 @@ public struct HistoryPanel: View {
                 "No commits yet", systemImage: "clock.arrow.circlepath",
                 description: Text("The history starts with the first commit of this file."))
         } else {
-            HistoryView(commits: model.commits, selection: model.selection) { new in
+            HistoryView(commits: model.commits, marks: model.marks, selection: model.selection) { new in
                 Task { await model.show(new == model.selection ? nil : new) }
             }
         }
@@ -24,6 +24,7 @@ public struct HistoryPanel: View {
 /// Pure.
 struct HistoryView: View {
     let commits: [FileCommit]
+    let marks: HistoryMarks
     let selection: HistoryModel.Selection?
     let select: (HistoryModel.Selection) -> Void
 
@@ -47,12 +48,15 @@ struct HistoryView: View {
         ScrollView {
             LazyVStack(alignment: .leading, spacing: 2) {
                 currentRow
+                if marks.newerInMain > 0 { newerRow }
                 ForEach(days) { day in
                     Text(verbatim: title(of: day.id)).font(.caption.weight(.semibold)).foregroundStyle(.secondary)
                         .padding(.leading, 42).padding(.top, 12).padding(.bottom, 2)
                     ForEach(day.commits) { commit in
                         CommitRow(
-                            commit: commit, isSelected: selection == .commit(commit),
+                            commit: commit, isPushed: marks.unpushed.map { !$0.contains(commit.hash) },
+                            main: marks.main.filter { $0.hash == commit.hash },
+                            isSelected: selection == .commit(commit),
                             select: { select(.commit(commit)) })
                     }
                 }
@@ -80,6 +84,18 @@ struct HistoryView: View {
         .help("Show what is not committed yet (⌥⌘D)")
     }
 
+    private var newerRow: some View {
+        Label(
+            marks.newerInMain == 1
+                ? "\(marks.mainName) has 1 newer commit of this file"
+                : "\(marks.mainName) has \(marks.newerInMain) newer commits of this file",
+            systemImage: "house"
+        )
+        .font(.caption).foregroundStyle(RunaColor.brandPrimary)
+        .padding(.leading, 42).padding(.top, 4)
+        .help("These commits are not in the branch that you read now")
+    }
+
     private func title(of day: Date) -> String {
         if Calendar.current.isDateInToday(day) { return String(localized: "Today") }
         if Calendar.current.isDateInYesterday(day) { return String(localized: "Yesterday") }
@@ -89,6 +105,10 @@ struct HistoryView: View {
 
 private struct CommitRow: View {
     let commit: FileCommit
+    /// `nil`: the repository has no server.
+    let isPushed: Bool?
+    /// Set when the default branch stands here.
+    let main: [HistoryMarks.Main]
     let isSelected: Bool
     let select: () -> Void
 
@@ -103,6 +123,11 @@ private struct CommitRow: View {
                 HStack(spacing: 6) {
                     Text(verbatim: commit.author).lineLimit(1)
                     Text(commit.date, format: .dateTime.hour().minute()).layoutPriority(1)
+                    if isPushed == true {
+                        Image(systemName: "checkmark.icloud").foregroundStyle(RunaColor.gitAdded)
+                            .accessibilityLabel("Pushed")
+                            .help("Pushed: the server has this commit")
+                    }
                     Spacer(minLength: 4)
                     if let added = commit.added, added > 0 {
                         Text(verbatim: "+\(added)").foregroundStyle(RunaColor.gitAdded)
@@ -112,6 +137,7 @@ private struct CommitRow: View {
                     }
                 }
                 .font(.caption.monospacedDigit()).foregroundStyle(.secondary)
+                if isPushed == false || !main.isEmpty { chips }
                 if let old = commit.oldPath {
                     Text("Renamed from \(old)").font(.caption).foregroundStyle(.secondary).lineLimit(1)
                         .truncationMode(.head)
@@ -124,6 +150,42 @@ private struct CommitRow: View {
                 NSPasteboard.general.clearContents()
                 NSPasteboard.general.setString(commit.hash, forType: .string)
             }
+        }
+    }
+}
+
+extension CommitRow {
+    private var chips: some View {
+        HStack(spacing: 4) {
+            ForEach(main) { mark in
+                chip(mark.title, symbol: "house.fill", color: RunaColor.brandPrimary)
+                    .help("\(mark.name) has this commit and all commits below it")
+            }
+            if isPushed == false {
+                chip("Not pushed", symbol: "arrow.up", color: RunaColor.accentEmber)
+                    .help("This commit is only on this Mac. Push it, so that others can see it.")
+            }
+        }
+        .padding(.top, 2)
+    }
+
+    private func chip(_ title: LocalizedStringKey, symbol: String, color: Color) -> some View {
+        HStack(spacing: 4) {
+            Image(systemName: symbol).imageScale(.small)
+            Text(title).lineLimit(1)
+        }
+        .font(.caption.weight(.medium)).foregroundStyle(color)
+        .padding(.horizontal, 7).padding(.vertical, 2)
+        .background(color.opacity(0.14), in: Capsule())
+    }
+}
+
+extension HistoryMarks.Main {
+    fileprivate var title: LocalizedStringKey {
+        switch place {
+        case .both: "\(name)"
+        case .mac: "\(name) on this Mac"
+        case .server: "\(name) on the server"
         }
     }
 }
@@ -189,5 +251,9 @@ private struct AuthorBadge: View {
             hash: "b1b2c3d4", author: "Alan Turing", date: .now.addingTimeInterval(-90_000),
             subject: "Rename the spec", added: 0, removed: 0, path: "a.md", oldPath: "old.md"),
     ]
-    HistoryView(commits: commits, selection: .commit(commits[0])) { _ in }.frame(width: 300, height: 400)
+    var marks = HistoryMarks()
+    marks.unpushed = ["a1b2c3d4"]
+    marks.main = HistoryMarks.main("main", in: commits, mac: [], server: ["a1b2c3d4"])
+    return HistoryView(commits: commits, marks: marks, selection: .commit(commits[0])) { _ in }.frame(
+        width: 300, height: 400)
 }

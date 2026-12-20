@@ -19,6 +19,8 @@ public final class HistoryModel {
     }
 
     public private(set) var commits: [FileCommit] = []
+    /// What the server and the default branch have of them.
+    public private(set) var marks = HistoryMarks()
     public private(set) var isLoading = false
     /// `nil`: the window shows the editor.
     public private(set) var selection: Selection?
@@ -42,6 +44,7 @@ public final class HistoryModel {
         self.document = document
         isAvailable = isInRepository
         commits = []
+        marks = HistoryMarks()
         versions = nil
         listRequest += 1
         versionsRequest += 1
@@ -58,8 +61,10 @@ public final class HistoryModel {
         isLoading = commits.isEmpty
         async let texts: Void = loadVersions()
         let list = (try? await service.history(of: document.path, in: document.root)) ?? []
+        let marks = await service.marks(of: list, path: document.path, in: document.root)
         if request == listRequest {
             isLoading = false
+            self.marks = marks
             commits = list
         }
         await texts

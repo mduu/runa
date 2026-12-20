@@ -193,7 +193,7 @@ The diagram lies over its code block and fits into the block's frame (`architect
 - **On top**: how many passages are new, changed and gone, `↑` `↓` to the next change, `Done` (Esc). On the right, a narrow bar shows all changes of the document. A click goes there.
 - **Edit Here** on a passage goes back to the editor at this place.
 - The page stays on when the user opens a different file.
-- **History** is a tab of the inspector (⌥⌘Y): the commits of the file by day, with author, time and lines. A click shows what the commit changed, on the same page. *Current Changes* stands on top.
+- **History** is a tab of the inspector (⌥⌘Y): the commits of the file by day, with author, time and lines. A commit that is only on this Mac says *Not pushed*. A small cloud marks a commit that the server has, as of the last contact. Without a server, there is no mark. A house with the name of the default branch (`main`, `master` …) stands at its newest commit in the list: all commits above it are not in that branch. If it stands at a different commit on the server, there are two such marks. If the default branch has newer commits of the file, a line on top says how many. A click shows what the commit changed, on the same page. *Current Changes* stands on top.
 
 ## 10. Files
 

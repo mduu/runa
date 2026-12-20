@@ -162,6 +162,50 @@ struct GitServiceTests {
     }
 
     @MainActor
+    @Test func theHistoryKnowsWhatIsPushed() async throws {
+        let root = try await repository()
+        let server = FileManager.default.temporaryDirectory
+            .appending(path: "runa-server-\(UUID())", directoryHint: .isDirectory)
+        try FileManager.default.createDirectory(at: server, withIntermediateDirectories: true)
+        defer { for folder in [root, server] { try? FileManager.default.removeItem(at: folder) } }
+        try await git.write(["init", "-q", "--bare"], in: server)
+        try write("1\n", "a.md", in: root)
+        try await commitAll("First", in: root)
+        let model = HistoryModel()
+        model.open(DocumentID(root: root, path: "a.md"), isInRepository: true)
+        await model.refresh()
+        // Without a server, nothing can be pushed.
+        #expect(model.commits.count == 1 && model.marks.unpushed == nil)
+
+        try await git.write(["remote", "add", "origin", server.path], in: root)
+        await model.refresh()
+        #expect(model.marks.unpushed == [model.commits[0].hash])
+        try await git.write(["push", "-q", "-u", "origin", "HEAD"], in: root)
+        try write("2\n", "a.md", in: root)
+        try await commitAll("Second", in: root)
+        await model.refresh()
+        #expect(model.commits.map(\.subject) == ["Second", "First"] && model.marks.unpushed == [model.commits[0].hash])
+        let hashes = model.commits.map(\.hash)
+        let name = try #require(await git.defaultBranch(in: root))
+        #expect(
+            model.marks.main == [
+                .init(name: name, place: .mac, hash: hashes[0]), .init(name: name, place: .server, hash: hashes[1]),
+            ])
+        try await git.write(["push", "-q"], in: root)
+        await model.refresh()
+        #expect(model.marks.unpushed == [] && model.marks.newerInMain == 0)
+        #expect(model.marks.main == [.init(name: name, place: .both, hash: hashes[0])])
+
+        // A branch from the first commit, with a commit of its own.
+        try await git.write(["switch", "-q", "-c", "work", hashes[1]], in: root)
+        try write("work\n", "a.md", in: root)
+        try await commitAll("Work", in: root)
+        await model.refresh()
+        #expect(model.marks.main == [.init(name: name, place: .both, hash: hashes[1])])
+        #expect(model.marks.newerInMain == 1 && model.marks.unpushed == [model.commits[0].hash])
+    }
+
+    @MainActor
     @Test func showsTheVersionsOfACommitAndOfNow() async throws {
         let root = try await repository()
         defer { try? FileManager.default.removeItem(at: root) }

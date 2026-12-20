@@ -26,7 +26,7 @@ closeup() { # name h|v screenshot:region…
 }
 
 closeup app v main:0,0,1280,820
-closeup changes h changes:284,136,692,676 changes:984,92,292,292
+closeup changes h changes:284,136,692,676 changes:984,92,292,330
 closeup claude h chat:284,86,692,552 chat:982,262,298,552
 closeup rewrite v rewrite:420,663,720,133
 closeup html v html:380,80,790,560
