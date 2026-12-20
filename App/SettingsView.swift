@@ -1,6 +1,7 @@
 import DesignSystem
 import FeatureClaude
 import FeatureTerminal
+import FeatureUpdates
 import FeatureWorktrees
 import SwiftUI
 
@@ -14,6 +15,7 @@ struct SettingsView: View {
     @AppStorage(AppSettings.fontSize) private var fontSize = AppSettings.defaultFontSize
     @AppStorage(AppSettings.columnWidth) private var columnWidth = AppSettings.defaultColumnWidth
     @State private var defaultApp = DefaultApp()
+    @AppStorage(UpdateModel.automaticKey) private var looksForUpdates = true
     @AppStorage(TerminalPreferences.fontSizeKey) private var terminalFontSize = TerminalPreferences.defaultFontSize
     @AppStorage(TerminalPreferences.leftOptionIsMetaKey) private var leftOptionIsMeta = false
 
@@ -25,7 +27,7 @@ struct SettingsView: View {
             Tab("Worktrees", systemImage: "arrow.triangle.branch") { pane { worktreeList } }
             Tab("Terminal", systemImage: "terminal") { pane { terminal } }
         }
-        .frame(width: 520, height: 360)
+        .frame(width: 520, height: 420)
         .containerBackground(RunaColor.surfacePrimary, for: .window)
         .onChange(of: appearance) { _, value in value.apply() }
     }
@@ -58,6 +60,9 @@ struct SettingsView: View {
         }
         .onReceive(NotificationCenter.default.publisher(for: NSApplication.didBecomeActiveNotification)) { _ in
             defaultApp.refresh()
+        }
+        Section {
+            Toggle("Look for updates once a day", isOn: $looksForUpdates)
         }
     }
 

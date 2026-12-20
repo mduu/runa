@@ -229,7 +229,9 @@ One window, few panes:
 - **Claude**: found CLI and login state, model, answer language, what an order may touch (shown, not editable in V1).
 - **Worktrees**: where Runa keeps its own; the default for *Where Changes Go*; the list of Runa's worktrees with *Clean Up Now*.
 - **Terminal**: font, external terminal app, Option key as Meta.
-- **Updates**: check automatically, *Check Now*.
+- **Updates** (in *General*): look for updates once a day. *Runa → Check for Updates…* looks at once.
+
+A new version shows as a card in the corner of the main window, with its changes: `Install and Restart` · `Later` · `Skip This Version`. After *Later*, a button in the toolbar opens the card again.
 
 ## 13. States
 

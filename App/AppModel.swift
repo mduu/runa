@@ -6,6 +6,7 @@ import FeatureGit
 import FeatureLibrary
 import FeatureSearch
 import FeatureTerminal
+import FeatureUpdates
 import FeatureWorktrees
 import Foundation
 import Observation
@@ -24,6 +25,7 @@ final class AppModel: DocumentWindow {
     let proposals = ProposalModel()
     let search = SearchModel()
     let diagrams = MermaidRenderer()
+    let updates = UpdateModel.live()
 
     var isQuickOpenPresented = false
     var isWorktreePickerPresented = false
@@ -99,6 +101,11 @@ final class AppModel: DocumentWindow {
             self?.tidyWorktrees(isRequested: true)
         }
         terminal.openFile = { [weak self] in self?.openFromTerminal($0) }
+        updates.saveAll = { [weak self] in
+            guard let self else { return false }
+            await self.flushAll()
+            return self.openDocuments.allSatisfy(\.unsavedDocuments.isEmpty)
+        }
         wireWorktrees()
         wireClaude()
         search.documents = { [weak self] in self?.library.allDocuments ?? [] }
@@ -114,6 +121,7 @@ final class AppModel: DocumentWindow {
             await showLastDocument()
         }
         presentLaunchViews()
+        updates.startAutomaticChecks()
     }
 
     /// Reads the folders and their worktrees, once. Runa does this only when it needs them.
@@ -159,6 +167,7 @@ final class AppModel: DocumentWindow {
             "find": { front.document.isFindPresented = true },
             "search": { self.search.isPresented = true },
             "commit": { self.commitRoot = self.currentRoot.map { CommitRoot(url: $0) } },
+            "update": { self.updates.present(UpdateModel.sample) },
             "settings": { self.windows.settings() },
             "worktrees": { self.isWorktreePickerPresented = true },
             "new-worktree": { self.requestNewWorktree() },

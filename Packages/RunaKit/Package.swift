@@ -14,6 +14,7 @@ let featureSlices = [
     "FeatureWorktrees",
     "FeatureClaude",
     "FeatureTerminal",
+    "FeatureUpdates",
 ]
 
 let allModules = ["RunaCore", "Platform", "DesignSystem"] + featureSlices

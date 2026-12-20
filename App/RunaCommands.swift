@@ -12,6 +12,12 @@ struct RunaCommands: Commands {
     var body: some Commands {
         CommandGroup(replacing: .appInfo) {
             Button("About Runa") { openWindow(id: RunaApp.aboutWindow) }
+            Button("Check for Updates…") {
+                // The card is in the main window.
+                openWindow(id: RunaApp.mainWindow)
+                Task { await model.updates.check(userInitiated: true) }
+            }
+            .disabled(model.updates.isWorking)
         }
         CommandGroup(replacing: .newItem) {
             Button("New File…") { model.requestNewFile() }

@@ -5,6 +5,7 @@ import FeatureGit
 import FeatureLibrary
 import FeatureSearch
 import FeatureTerminal
+import FeatureUpdates
 import FeatureWorktrees
 import RunaCore
 import SwiftUI
@@ -39,6 +40,7 @@ struct RootScreen: View {
         .navigationTitle(model.document.document?.name ?? "Runa")
         .navigationSubtitle(model.locationTitle)
         .toolbar { RootToolbar(model: model) }
+        .overlay(alignment: .topTrailing) { UpdatePanel(model: model.updates) }
         .overlay(alignment: .top) { quickOpen }
         .dropDestination(for: URL.self) { urls, _ in
             Task { for url in urls { await model.open(url) } }

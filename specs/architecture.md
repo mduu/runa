@@ -411,6 +411,7 @@ Taken over from Sylvra:
 
 - **Identifiers**: bundle ID `com.marcduerst.runa`, the same scheme and team as Sylvra and Mina.
 - **Developer ID signed and notarized DMG**, built locally (`scripts/release.sh`), published as a GitHub Release (`scripts/publish.sh`); the app updates itself from GitHub Releases (`FeatureUpdates`, as in Sylvra, no Sparkle). No Mac App Store: the sandbox forbids starting git.
+- **Self-update**: Runa asks GitHub for the latest release at most once a day, also over several launches, and only tells the user. After a click it loads the DMG and checks it with `codesign` and `spctl`: notarized, and signed by the same team. Then it saves all documents. If a text cannot be saved, Runa does not restart. A small script swaps the app after Runa closed, and puts the old one back if that fails.
 - Scripts, the DMG layout and the skills `/new-version` and `/publish-release` are copied from Sylvra and adapted.
 - **Acknowledgements** in the About window: swift-markdown-engine (Apache 2.0), highlight.js (BSD-3-Clause), Mermaid (MIT), SwiftTerm (MIT), with their licence texts.
 

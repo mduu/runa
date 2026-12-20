@@ -18,7 +18,7 @@ Status: ✅ done · 🚧 in progress · ⏳ open
 | M8 | Terminal: panel with tabs (SwiftTerm, setup from Sylvra), starts in the current worktree, clickable Markdown paths, *Open in Claude Code*, external terminal | ✅ |
 | M9 | Claude: provider for the local CLI (from Sylvra), writing tools with proposals in place, chat with questions and orders, AI accent on changed parts, undo of an order, commit message draft, usage rings | ✅ |
 | M10 | Files: new file and folder, rename, move, Trash; Reveal in Finder, Copy Path; `open -a Runa <file>`; default app for Markdown, a window for a file outside the folders | ✅ |
-| M11 | Polish and release: app icon, colours, animations, settings, performance targets, About with acknowledgements, Developer ID release, self-update, README screenshots *Done: app icon, settings, About.* | 🚧 |
+| M11 | Polish and release: app icon, colours, animations, settings, performance targets, About with acknowledgements, Developer ID release, self-update, README screenshots *Done: app icon, settings, About, notarized DMG, self-update. Open: performance targets, README screenshots, the first release on GitHub.* | 🚧 |
 
 ## M1 in detail
 
@@ -160,3 +160,9 @@ Terminal paths and files (M8, M10, 2026-12-20):
 - **No command for an empty folder.** The sidebar shows only folders with Markdown in them, so an empty one would not appear. A new file can have its folders in front of the name (`folder/name`).
 - **Move** works by dragging onto a folder and with *Move to* in the context menu, inside one working copy. Runa does not change links that point to the file.
 - **Shortcuts and menus**: SwiftUI updates a menu only when it opens. Runa updates the menus before each shortcut, or ⌘F would do nothing right after the launch.
+
+Version 0.2 (2026-12-20):
+
+- **Self-update from Sylvra and Mina**, with two changes: the daily check counts over launches, and Runa does not restart while a text is not saved.
+- **0.2.0 is a notarized DMG, not a release on GitHub** (product owner). The self-update finds nothing until the first release is there.
+- **The DMG contains only the code for Apple silicon.**

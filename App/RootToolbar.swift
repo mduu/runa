@@ -2,6 +2,7 @@ import DesignSystem
 import FeatureClaude
 import FeatureEditor
 import FeatureGit
+import FeatureUpdates
 import SwiftUI
 
 /// The toolbar of the main window: where you are on the left, what you do on the right.
@@ -17,6 +18,12 @@ struct RootToolbar: ToolbarContent {
         }
         ToolbarItemGroup { DocumentModeControls(document: model.document) }
         ToolbarItemGroup { gitButtons }
+        if let release = model.updates.pendingRelease, !model.updates.isCardPresented {
+            ToolbarItem {
+                Button("Update", systemImage: "arrow.down.circle") { model.updates.isCardPresented = true }
+                    .help("Runa \(release.version.description) is available")
+            }
+        }
         ToolbarItemGroup { PanelControls(model: model) }
     }
 

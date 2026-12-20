@@ -10,9 +10,9 @@ I build it for my own work with coding agents. It is related to [Sylvra](https:/
 
 ## Status
 
-Version 0.1 is an early version. There is no release, so you must build it yourself.
+Version 0.2 is an early version. There is no release on GitHub, so you must build it yourself.
 
-| Function | 0.1 |
+| Function | 0.2 |
 |---|---|
 | Repositories, worktrees and folders in the sidebar, only Markdown files | yes |
 | Live preview, source mode, read-only lock, autosave | yes |
@@ -23,7 +23,7 @@ Version 0.1 is an early version. There is no release, so you must build it yours
 | Default app for `.md`: a file outside your folders opens in a simple window, with Claude and a terminal | yes |
 | Writing tools, questions and orders to Claude in the app | yes |
 | Creation and automatic removal of worktrees | yes |
-| Update from GitHub | no |
+| Update from GitHub, after a click | yes |
 
 The [roadmap](specs/roadmap.md) shows the next steps.
 

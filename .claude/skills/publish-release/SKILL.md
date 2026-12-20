@@ -1,0 +1,13 @@
+---
+name: publish-release
+description: Publish a Runa build as a GitHub Release (tag v<version>, upload the notarized DMG). Only when the user explicitly asks to release/publish a build ("/publish-release", "release das", "auf GitHub veröffentlichen").
+---
+
+# Publish a release on GitHub
+
+Taken over from Sylvra. Publishing is outward-facing: only on the user's explicit request. If `scripts/publish.sh` does not exist yet, say so and stop.
+
+1. **Which build**: the version in `Runa.xcodeproj/project.pbxproj` at `HEAD`. A notarized `.build/release/Runa-<that version>.dmg` must exist (`xcrun stapler validate`); `publish.sh` refuses a DMG whose version differs from HEAD. If it is missing or for another version, build it first with the `new-version` step 3 (no bump unless HEAD has unreleased changes after the last bump — then ask).
+2. **Preconditions** (the script checks them too): working tree committed, `main` pushed, no release `v<version>` yet, `gh auth status` logged in.
+3. **Publish**: `scripts/publish.sh` — or `scripts/publish.sh --draft` when the user wants to review it on GitHub first. It tags `v<version>`, pushes the tag and creates the release with install notes and the commits since the previous tag.
+4. **Report** the release URL and the download link: https://github.com/mduu/runa/releases/latest
