@@ -15,9 +15,9 @@ Status: ✅ done · 🚧 in progress · ⏳ open
 | M5 | Finding: ⌘K (files and commands), search in all folders, outline, back and forward | ✅ |
 | M6 | Git: status in the tree and per worktree, commit sheet with the changes, pull with rebase, push, activity indicator, errors, rebase in progress | ✅ |
 | M7 | Worktrees: the current worktree and switching, the same file in another worktree, creating worktrees in Runa's folder, where a change goes (policy as a tested table), registry and automatic cleanup, removing on a click. *The question when in doubt and the setting per repository come with the orders in M9.* | ✅ |
-| M8 | Terminal: panel with tabs (SwiftTerm, setup from Sylvra), starts in the current worktree, clickable Markdown paths, *Open in Claude Code*, external terminal *Done: all but clickable Markdown paths.* | 🚧 |
+| M8 | Terminal: panel with tabs (SwiftTerm, setup from Sylvra), starts in the current worktree, clickable Markdown paths, *Open in Claude Code*, external terminal | ✅ |
 | M9 | Claude: provider for the local CLI (from Sylvra), writing tools with proposals in place, chat with questions and orders, AI accent on changed parts, undo of an order, commit message draft, usage rings  *Open: marks on the changed parts inside a document.* | 🚧 |
-| M10 | Files: new file and folder, rename, move, Trash; Reveal in Finder, Copy Path; `open -a Runa <file>`; default app for Markdown, a window for a file outside the folders *Done: new file, rename, Trash, Reveal in Finder, Copy Path, `open -a Runa`, default app, window for a file. Open: new folder, move.* | 🚧 |
+| M10 | Files: new file and folder, rename, move, Trash; Reveal in Finder, Copy Path; `open -a Runa <file>`; default app for Markdown, a window for a file outside the folders | ✅ |
 | M11 | Polish and release: app icon, colours, animations, settings, performance targets, About with acknowledgements, Developer ID release, self-update, README screenshots *Done: app icon, settings, About.* | 🚧 |
 
 ## M1 in detail
@@ -152,3 +152,11 @@ Single files (2026-12-20):
 - **An order changes only the open file.** Beside it can lie anything, for example in the downloads. Checked with Claude Code 2.1.353, also for names with brackets, spaces and umlauts: it refused the file beside it.
 - **Runa does not take over `.md`.** It registers as an alternate editor. The user makes it the default app in the settings or in Finder.
 - **The usage request** is the same as in Sylvra and Mina, at most once in five minutes.
+
+Terminal paths and files (M8, M10, 2026-12-20):
+
+- **A ⌘-click in the terminal never starts anything.** Markdown opens in Runa, at the line if the text names one. Finder shows each other file. Only `http` and `https` links go to the browser. Other links do nothing.
+- **Relative paths** start in the folder where the shell is now, then in the folder where the tab began.
+- **No command for an empty folder.** The sidebar shows only folders with Markdown in them, so an empty one would not appear. A new file can have its folders in front of the name (`folder/name`).
+- **Move** works by dragging onto a folder and with *Move to* in the context menu, inside one working copy. Runa does not change links that point to the file.
+- **Shortcuts and menus**: SwiftUI updates a menu only when it opens. Runa updates the menus before each shortcut, or ⌘F would do nothing right after the launch.

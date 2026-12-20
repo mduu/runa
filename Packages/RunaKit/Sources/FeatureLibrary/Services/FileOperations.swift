@@ -24,11 +24,22 @@ public enum FileOperations {
         return MarkdownFile.isMarkdown(name) ? name : name + ".md"
     }
 
+    /// `name` can have folders in front (`notes/today`). Missing folders are made with the file: Runa shows a folder
+    /// only if it has Markdown in it.
     public static func create(name: String, in directory: String, of root: URL) throws -> DocumentID {
-        let document = DocumentID(root: root, path: join(directory, try fileName(name)))
+        var parts = name.split(separator: "/", omittingEmptySubsequences: false).map {
+            $0.trimmingCharacters(in: .whitespacesAndNewlines)
+        }
+        let file = try fileName(parts.removeLast())
+        guard parts.allSatisfy({ !["", ".", "..", ".git"].contains($0.lowercased()) && !$0.contains(":") }) else {
+            throw FileOperationError.invalidName
+        }
+        let document = DocumentID(root: root, path: join(directory, (parts + [file]).joined(separator: "/")))
         guard !FileManager.default.fileExists(atPath: document.url.path) else {
             throw FileOperationError.exists(document.name)
         }
+        try FileManager.default.createDirectory(
+            at: document.url.deletingLastPathComponent(), withIntermediateDirectories: true)
         try Data().write(to: document.url, options: .withoutOverwriting)
         return document
     }
@@ -41,6 +52,17 @@ public enum FileOperations {
         let isCaseChange = target.path.lowercased() == document.path.lowercased()
         guard isCaseChange || !FileManager.default.fileExists(atPath: target.url.path) else {
             throw FileOperationError.exists(target.name)
+        }
+        try FileManager.default.moveItem(at: document.url, to: target.url)
+        return target
+    }
+
+    /// Moves a file to a different folder of the same working copy.
+    public static func move(_ document: DocumentID, to directory: String) throws -> DocumentID {
+        let target = DocumentID(root: document.root, path: join(directory, document.name))
+        guard target != document else { return document }
+        guard !FileManager.default.fileExists(atPath: target.url.path) else {
+            throw FileOperationError.exists(target.path)
         }
         try FileManager.default.moveItem(at: document.url, to: target.url)
         return target

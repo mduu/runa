@@ -35,6 +35,9 @@ public final class TerminalModel {
     /// Error shown to the user (e.g. the external terminal app is missing).
     public var errorMessage: String?
 
+    /// Opens a file that the user ⌘-clicked in the terminal.
+    @ObservationIgnored public var openFile: (TerminalLink) -> Void = { _ in }
+
     @ObservationIgnored let host: any TerminalProcessHosting
     @ObservationIgnored private let opener: any ExternalTerminalOpening
     @ObservationIgnored private let defaults: UserDefaults

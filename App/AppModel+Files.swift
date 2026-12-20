@@ -1,5 +1,6 @@
 import AppKit
 import FeatureEditor
+import FeatureTerminal
 import Foundation
 import Platform
 import RunaCore
@@ -54,6 +55,21 @@ extension AppModel {
         guard let id = library.document(at: url) else { return }
         await show(id)
         if let heading { document.scroll(toAnchor: heading) }
+    }
+
+    /// A ⌘-click on a path in the terminal. Runa shows a file that is not Markdown in Finder, and never runs it.
+    func openFromTerminal(_ link: TerminalLink) {
+        guard MarkdownFile.isMarkdown(link.file.path) else {
+            NSWorkspace.shared.activateFileViewerSelecting([link.file])
+            return
+        }
+        Task {
+            await open(link.file)
+            let url = link.file.canonical
+            guard let line = link.line, let shown = openDocuments.first(where: { $0.document?.url.canonical == url })
+            else { return }
+            shown.scroll(toLine: max(0, line - 1))
+        }
     }
 
     private func isInLibrary(_ url: URL) async -> Bool {

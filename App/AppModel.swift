@@ -98,6 +98,7 @@ final class AppModel: DocumentWindow {
             await self?.library.refresh(root: root)
             self?.tidyWorktrees(isRequested: true)
         }
+        terminal.openFile = { [weak self] in self?.openFromTerminal($0) }
         wireWorktrees()
         wireClaude()
         search.documents = { [weak self] in self?.library.allDocuments ?? [] }
@@ -289,17 +290,33 @@ extension AppModel {
                 await library.refresh(root: root)
                 await show(id)
             case .rename(let old):
-                // Save under the old name first, so that no text is left behind.
-                if document.document == old { await document.flush() }
-                let new = try FileOperations.rename(old, to: name)
-                document.renamed(old, to: new)
-                history = history.map { $0 == old ? new : $0 }
-                recent = recent.map { $0 == old ? new : $0 }
-                await library.refresh(root: old.root)
+                try await replace(old) { try FileOperations.rename(old, to: name) }
             }
         } catch {
             errorMessage = error.localizedDescription
         }
+    }
+
+    func move(_ id: DocumentID, to directory: String) {
+        Task {
+            do {
+                try await replace(id) { try FileOperations.move(id, to: directory) }
+            } catch {
+                errorMessage = error.localizedDescription
+            }
+        }
+    }
+
+    /// A file gets a new name or place.
+    private func replace(_ old: DocumentID, _ change: () throws -> DocumentID) async throws {
+        // Save under the old name first, so that no text is left behind.
+        if document.document == old { await document.flush() }
+        let new = try change()
+        document.renamed(old, to: new)
+        history = history.map { $0 == old ? new : $0 }
+        recent = recent.map { $0 == old ? new : $0 }
+        await library.refresh(root: old.root)
+        if document.document == new { library.reveal(new) }
     }
 
     func moveToTrash(_ id: DocumentID) {

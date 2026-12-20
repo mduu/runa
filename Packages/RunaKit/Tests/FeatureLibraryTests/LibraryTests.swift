@@ -53,6 +53,36 @@ struct FileOperationsTests {
     }
 }
 
+extension FileOperationsTests {
+    @Test func makesTheFoldersOfANewFile() throws {
+        let root = try temporaryFolder()
+        defer { try? FileManager.default.removeItem(at: root) }
+        #expect(try FileOperations.create(name: "x / y/today", in: "notes", of: root).path == "notes/x/y/today.md")
+        for name in ["../a", "a//b", "/a", "a/", "./a", ".git/a", "a:b/c"] {
+            #expect(throws: FileOperationError.invalidName) { try FileOperations.create(name: name, in: "", of: root) }
+        }
+        #expect(try FileManager.default.contentsOfDirectory(atPath: root.path) == ["notes"])
+    }
+
+    @Test func movesAFileAndNeverOverwritesOne() throws {
+        let root = try temporaryFolder()
+        defer { try? FileManager.default.removeItem(at: root) }
+        let file = try FileOperations.create(name: "a", in: "", of: root)
+        _ = try FileOperations.create(name: "other", in: "docs", of: root)
+        let moved = try FileOperations.move(file, to: "docs")
+        #expect(moved.path == "docs/a.md" && FileManager.default.fileExists(atPath: moved.url.path))
+        #expect(try FileOperations.move(moved, to: "docs") == moved)
+        _ = try FileOperations.create(name: "a", in: "", of: root)
+        #expect(throws: FileOperationError.exists("a.md")) { try FileOperations.move(moved, to: "") }
+        #expect(FileManager.default.fileExists(atPath: moved.url.path))
+    }
+
+    @Test func listsTheFoldersForAMove() {
+        let state = RootState(paths: ["README.md", "docs/a.md", "docs/deep/b.md", ".claude/c.md"])
+        #expect(state.directories == [".claude", "docs", "docs/deep"])
+    }
+}
+
 private struct FakeWorktrees: WorktreeListing {
     var list: [Worktree]?
     func worktrees(of folder: URL) async -> [Worktree]? { list }

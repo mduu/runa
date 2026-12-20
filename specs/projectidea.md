@@ -103,7 +103,7 @@ The first goal is **one person's workflow**. Team features are not planned.
 - All three are **clicks**. Runa does not fetch, pull, commit or push by itself.
 
 ### 5.7 Files
-- **New file** and **new folder**, **rename**, **move** by dragging within a folder, **move to the Trash**.
+- **New file**, also in a **new folder**, **rename**, **move** by dragging within a folder, **move to the Trash**.
 - **Reveal in Finder**, **Open in Terminal** (at the repository), **Copy Path** (relative to the repository, as `@path` for an agent prompt, or absolute).
 - **Runa as the default app for Markdown**: a click in the settings makes it the app that opens `.md` and `.markdown` files. Runa never takes this over by itself.
 - **A file from outside** (Finder, `open -a Runa <file>`, a link, a drop): a file in one of the folders opens in the main window. Each other file opens in a window of its own, without a sidebar and without git, so Runa is also a simple Markdown app. Claude and a terminal are there too, at the place of the file. A folder is added to the library.

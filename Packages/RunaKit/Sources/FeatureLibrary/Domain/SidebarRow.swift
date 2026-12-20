@@ -40,6 +40,16 @@ public struct RootState: Equatable, Sendable {
     }
 }
 
+extension RootState {
+    /// Every folder with Markdown in it, as paths from the working copy.
+    var directories: [String] {
+        func collect(_ nodes: [FileNode]) -> [String] {
+            nodes.flatMap { node in node.children.map { [node.path] + collect($0) } ?? [] }
+        }
+        return collect(nodes)
+    }
+}
+
 /// Turns the state of the library into rows (pure).
 struct SidebarRowBuilder {
     var worktrees: [LibraryFolder.ID: [Worktree]]

@@ -91,9 +91,16 @@ struct RootScreen: View {
                     removeWorktree: { model.requestRemoval(of: $0, in: $1) },
                     addFolder: { model.chooseFolder() },
                     newFile: { model.fileRequest = .create(root: $0, directory: $1) },
-                    rename: { model.fileRequest = .rename($0) }, trash: { model.moveToTrash($0) },
+                    rename: { model.fileRequest = .rename($0) }, move: { model.move($0, to: $1) },
+                    openDropped: { urls in Task { for url in urls { await model.open(url) } } },
+                    trash: { model.moveToTrash($0) },
                     openTerminal: { model.terminal.openTab(title: $0.lastPathComponent, directory: $0) },
-                    openClaude: { model.terminal.openClaude(in: $0) }))
+                    openClaude: { model.terminal.openClaude(in: $0) }),
+                repositoryItems: { folder in
+                    Picker("Where Changes Go", selection: model.changePreference(of: folder.url)) {
+                        ChangeTargetOptions()
+                    }
+                })
         }
     }
 
@@ -202,6 +209,9 @@ private struct FileNameSheet: View {
                 Text(document.path).foregroundStyle(.secondary)
             }
             TextField("Name", text: $name).onSubmit(submit)
+            if case .create = request {
+                Text("For a new folder, write it in front: `folder/name`.").font(.callout).foregroundStyle(.secondary)
+            }
             HStack {
                 Spacer()
                 Button("Cancel", role: .cancel) { dismiss() }.keyboardShortcut(.cancelAction)

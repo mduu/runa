@@ -17,6 +17,8 @@ final class TerminalViewStore: TerminalProcessHosting {
     func view(for session: TerminalSession, in model: TerminalModel) -> LocalProcessTerminalView {
         if let view = views[session.id] { return view }
         let view = RunaTerminalView(frame: NSRect(x: 0, y: 0, width: 640, height: 240))
+        view.startFolder = session.directory
+        view.openFile = { [weak model] in model?.openFile($0) }
         view.font = TerminalFonts.preferred(
             size: TerminalPreferences.fontSize(UserDefaults.standard.double(forKey: TerminalPreferences.fontSizeKey)))
         Self.configure(

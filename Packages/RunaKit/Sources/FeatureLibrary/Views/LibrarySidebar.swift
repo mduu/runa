@@ -12,6 +12,9 @@ public struct LibraryActions {
     public var addFolder: () -> Void
     public var newFile: (_ root: URL, _ directory: String) -> Void
     public var rename: (DocumentID) -> Void
+    public var move: (_ document: DocumentID, _ directory: String) -> Void
+    /// Files that the user dropped on a row, but that do not lie in its working copy.
+    public var openDropped: ([URL]) -> Void
     public var trash: (DocumentID) -> Void
     public var openTerminal: (URL) -> Void
     public var openClaude: (URL) -> Void
@@ -21,6 +24,7 @@ public struct LibraryActions {
         newWorktree: @escaping (LibraryFolder) -> Void,
         removeWorktree: @escaping (Worktree, LibraryFolder) -> Void, addFolder: @escaping () -> Void,
         newFile: @escaping (URL, String) -> Void, rename: @escaping (DocumentID) -> Void,
+        move: @escaping (DocumentID, String) -> Void, openDropped: @escaping ([URL]) -> Void,
         trash: @escaping (DocumentID) -> Void, openTerminal: @escaping (URL) -> Void,
         openClaude: @escaping (URL) -> Void
     ) {
@@ -31,6 +35,8 @@ public struct LibraryActions {
         self.addFolder = addFolder
         self.newFile = newFile
         self.rename = rename
+        self.move = move
+        self.openDropped = openDropped
         self.trash = trash
         self.openTerminal = openTerminal
         self.openClaude = openClaude
@@ -38,24 +44,32 @@ public struct LibraryActions {
 }
 
 /// The library: repositories, worktrees and Markdown files (container).
-public struct LibrarySidebar: View {
+public struct LibrarySidebar<RepositoryItems: View>: View {
     @Bindable private var model: LibraryModel
     private let openDocument: DocumentID?
     private let marks: [String: WorktreeMark]
     private let isByClaude: (DocumentID) -> Bool
     private let actions: LibraryActions
+    /// Menu items of the app for a repository.
+    private let repositoryItems: (LibraryFolder) -> RepositoryItems
     @State private var selection: String?
-    @FocusState private var isFilterFocused: Bool
+    @FocusState private var focus: Area?
+
+    private enum Area { case filter, list }
+
+    private var isFilterFocused: Bool { focus == .filter }
 
     public init(
         model: LibraryModel, openDocument: DocumentID?, marks: [String: WorktreeMark],
-        isByClaude: @escaping (DocumentID) -> Bool = { _ in false }, actions: LibraryActions
+        isByClaude: @escaping (DocumentID) -> Bool = { _ in false }, actions: LibraryActions,
+        @ViewBuilder repositoryItems: @escaping (LibraryFolder) -> RepositoryItems
     ) {
         self.marks = marks
         self.isByClaude = isByClaude
         self.model = model
         self.openDocument = openDocument
         self.actions = actions
+        self.repositoryItems = repositoryItems
     }
 
     public var body: some View {
@@ -67,8 +81,10 @@ public struct LibrarySidebar: View {
                     toggle: { toggle(row) }
                 )
                 .contextMenu { menu(for: row) }
+                .modifier(FileDrag(document: row.document, place: place(of: row), drop: drop))
             }
         }
+        .focused($focus, equals: .list)
         .listStyle(.sidebar)
         .scrollContentBackground(.hidden)
         .background(RunaColor.surfaceSidebar)
@@ -88,7 +104,7 @@ public struct LibrarySidebar: View {
         }
         .safeAreaInset(edge: .top, spacing: 0) { filterField }
         // Not the filter: the arrow keys work in the list at once.
-        .defaultFocus($isFilterFocused, false)
+        .task { focus = .list }
         .safeAreaInset(edge: .bottom, spacing: 0) { footer }
     }
 
@@ -97,7 +113,7 @@ public struct LibrarySidebar: View {
         return HStack(spacing: 6) {
             Image(systemName: "line.3.horizontal.decrease").foregroundStyle(.secondary)
             TextField("Filter files", text: $model.filter).textFieldStyle(.plain)
-                .focused($isFilterFocused)
+                .focused($focus, equals: .filter)
                 .onExitCommand { model.filter = "" }
             if !model.filter.isEmpty {
                 Button("Clear", systemImage: "xmark.circle.fill") { model.filter = "" }
@@ -157,6 +173,7 @@ public struct LibrarySidebar: View {
                 rootItems(model.currentRoot(of: folder))
                 if model.currentWorktree(of: folder) != nil {
                     Button("New Worktree…") { actions.newWorktree(folder) }
+                    repositoryItems(folder)
                 }
             }
             Divider()
@@ -175,6 +192,7 @@ public struct LibrarySidebar: View {
             Button("Reveal in Finder") { reveal(root.appending(path: path)) }
         case .file(let document, _):
             Button("Rename…") { actions.rename(document) }
+            moveMenu(for: document)
             Button("Move to Trash") { actions.trash(document) }
             Divider()
             Button("Reveal in Finder") { reveal(document.url) }
@@ -185,6 +203,42 @@ public struct LibrarySidebar: View {
         case .empty(let root):
             Button("New File…") { actions.newFile(root, "") }
         }
+    }
+
+    private func moveMenu(for document: DocumentID) -> some View {
+        Menu("Move to") {
+            let current = (document.path as NSString).deletingLastPathComponent
+            ForEach([""] + (model.roots[document.root.path]?.directories ?? []), id: \.self) { directory in
+                Button(directory.isEmpty ? document.root.lastPathComponent : directory) {
+                    actions.move(document, directory)
+                }
+                .disabled(directory == current)
+            }
+        }
+    }
+
+    /// Where a file goes that the user drops on the row.
+    private func place(of row: SidebarRow) -> DocumentID? {
+        switch row.kind {
+        case .repository(let folder, let isMissing, _):
+            isMissing ? nil : DocumentID(root: model.currentRoot(of: folder), path: "")
+        case .worktree(_, let worktree, _, _): DocumentID(root: worktree.url, path: "")
+        case .directory(let root, let path, _, _): DocumentID(root: root, path: path)
+        case .file, .empty: nil
+        }
+    }
+
+    /// Moves files inside their working copy. Everything else opens as if it was dropped on the window.
+    private func drop(_ urls: [URL], on place: DocumentID) -> Bool {
+        let documents = urls.map { model.document(at: $0) }
+        guard documents.allSatisfy({ $0?.root.path == place.root.path }) else {
+            // A file of a different working copy stays where it is.
+            guard documents.allSatisfy({ $0 == nil }) else { return false }
+            actions.openDropped(urls)
+            return true
+        }
+        for document in documents.compactMap(\.self) { actions.move(document, place.path) }
+        return true
     }
 
     @ViewBuilder private func rootItems(_ root: URL) -> some View {
@@ -199,5 +253,29 @@ public struct LibrarySidebar: View {
     private func copy(_ text: String) {
         NSPasteboard.general.clearContents()
         NSPasteboard.general.setString(text, forType: .string)
+    }
+}
+
+/// Files can be dragged, folders take them.
+private struct FileDrag: ViewModifier {
+    let document: DocumentID?
+    let place: DocumentID?
+    let drop: ([URL], DocumentID) -> Bool
+    @State private var isTarget = false
+
+    func body(content: Content) -> some View {
+        if let document {
+            content.draggable(document.url)
+        } else if let place {
+            content
+                .background(isTarget ? RunaColor.brandTint : .clear, in: RoundedRectangle(cornerRadius: 5))
+                .dropDestination(for: URL.self) { urls, _ in
+                    drop(urls, place)
+                } isTargeted: {
+                    isTarget = $0
+                }
+        } else {
+            content
+        }
     }
 }

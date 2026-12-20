@@ -4,6 +4,7 @@ import FeatureGit
 import FeatureWorktrees
 import Foundation
 import RunaCore
+import SwiftUI
 
 /// Claude: writing tools, questions and orders. Runa decides where an order works (specs/architecture.md §10.3).
 extension AppModel {
@@ -38,10 +39,19 @@ extension AppModel {
             return preferences[path] ?? .ask
         }
         set {
-            guard let path = chatRepository?.path else { return }
-            preferences[path] = newValue
-            defaults.set(preferences.mapValues(\.rawValue), forKey: AppSettings.changeTargets)
+            if let url = chatRepository { setChangePreference(newValue, of: url) }
         }
+    }
+
+    func changePreference(of repository: URL) -> Binding<ChangeTargetPreference> {
+        Binding(
+            get: { self.preferences[repository.path] ?? .ask },
+            set: { self.setChangePreference($0, of: repository) })
+    }
+
+    private func setChangePreference(_ preference: ChangeTargetPreference, of repository: URL) {
+        preferences[repository.path] = preference
+        defaults.set(preferences.mapValues(\.rawValue), forKey: AppSettings.changeTargets)
     }
 
     static func loadPreferences(_ defaults: UserDefaults) -> [String: ChangeTargetPreference] {

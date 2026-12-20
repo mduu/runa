@@ -184,9 +184,9 @@ The diagram lies over its code block and fits into the block's frame (`architect
 
 ## 10. Files
 
-- **New File** (⌘N): a new row in the tree, name selected for typing, `.md` added if missing; then the empty document opens with the caret in it.
+- **New File** (⌘N): a small sheet asks for the name, and `.md` is added if it is missing. Folders in front of the name (`folder/name`) are made with the file. Then the empty document opens with the caret in it.
 - **Rename**: ⏎ on a selected row, inline.
-- **Move**: drag within the same folder tree. Not between folders in V1.
+- **Move**: drag a file onto a folder of the same working copy, or use *Move to* in the context menu. Not between working copies in V1.
 - **Move to Trash** (⌘⌫), with undo.
 
 ## 11. Keyboard
@@ -290,7 +290,7 @@ Everything Claude wrote carries the AI accent; everything the user tells Claude 
 - **A panel at the bottom** of the window, toggled with ⌃` or the `>_` toolbar button; its height is remembered.
 - **Tabs**: each shows repository and worktree. `+` opens a tab in the current worktree; the arrow beside it lists the other worktrees and *Claude Code Here*.
 - **Follows nothing by itself**: a tab stays where it was started when the document or worktree changes. A quiet hint in the tab bar offers *New Tab in `<current worktree>`* when the open document lies elsewhere.
-- **Markdown paths** printed in the terminal open in Runa with ⌘-click; other paths reveal in Finder.
+- **Paths** printed in the terminal: a ⌘-click opens Markdown in Runa, at the line if there is one (`specs/ux.md:12`). Finder shows each other file. A bare name such as `README.md` works too, but has no underline.
 - **↗** opens the tab's folder in the external terminal app.
 - The terminal keeps the keyboard while it has the focus: Runa's single-purpose shortcuts (⌘K, ⌃`) still work, text shortcuts go to the shell.
 

@@ -73,9 +73,7 @@ private struct OrderPlaceView: View {
                     Button("In a New Worktree") { model.orderChoice = .newWorktree }
                     Button("Here on \(place.worktree.displayName)") { model.orderChoice = .here }
                     Picker("For This Repository", selection: Bindable(model).changePreference) {
-                        Text("Runa Decides").tag(ChangeTargetPreference.ask)
-                        Text("Always a Worktree").tag(ChangeTargetPreference.alwaysWorktree)
-                        Text("Always Here").tag(ChangeTargetPreference.alwaysHere)
+                        ChangeTargetOptions()
                     }
                 }
                 .menuStyle(.borderlessButton).fixedSize()
@@ -91,6 +89,14 @@ private struct OrderPlaceView: View {
                 ? "In a new worktree" : "In a new worktree \(model.worktrees.branchPreview(model.draft.text))"
         case .ask: "Runa asks where"
         }
+    }
+}
+
+struct ChangeTargetOptions: View {
+    var body: some View {
+        Text("Runa Decides").tag(ChangeTargetPreference.ask)
+        Text("Always a Worktree").tag(ChangeTargetPreference.alwaysWorktree)
+        Text("Always Here").tag(ChangeTargetPreference.alwaysHere)
     }
 }
 
