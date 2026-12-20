@@ -120,6 +120,9 @@ struct ClaudeChangeBar: View {
             .font(.callout).padding(.leading, 14).padding(.trailing, 8).padding(.vertical, 8)
             .claudeCard()
             .padding(.horizontal, 12).padding(.vertical, 6)
+            .task(id: model.chat.lastOrder(for: document.path, in: document.root)?.id) { await model.markChanges() }
+            .onDisappear { model.document.textBeforeClaude = nil }
+            .id(document)
         }
     }
 }

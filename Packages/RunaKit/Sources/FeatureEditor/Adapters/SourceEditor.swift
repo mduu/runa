@@ -17,6 +17,7 @@ struct SourceEditor: NSViewRepresentable {
         let scrollView = NSTextView.scrollableTextView()
         guard let view = scrollView.documentView as? NSTextView else { return scrollView }
         view.delegate = context.coordinator
+        scrollView.contentView.postsBoundsChangedNotifications = true
         view.isRichText = false
         view.allowsUndo = true
         view.usesFindBar = true

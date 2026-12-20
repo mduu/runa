@@ -251,9 +251,12 @@ struct EngineRoundTripTests {
             contentRect: NSRect(x: -4000, y: -4000, width: 900, height: 700), styleMask: [.titled], backing: .buffered,
             defer: false)
         window.isReleasedWhenClosed = false
-        window.contentView = NSHostingView(
+        let content = NSHostingView(
             rootView: DocumentScreen(
                 model: model, appearance: EditorAppearance(), openLink: { _ in }, blockOverlay: { _ in EmptyView() }))
+        // Else the window shrinks to nothing before a document is open.
+        content.sizingOptions = []
+        window.contentView = content
         window.orderFrontRegardless()
         return window
     }
@@ -269,5 +272,40 @@ struct EngineRoundTripTests {
             try await Task.sleep(for: .milliseconds(20))
         }
         throw CocoaError(.fileReadUnknown)
+    }
+}
+
+extension EngineRoundTripTests {
+    /// The bars stand beside the changed lines, also after typing above them, and go with the mark.
+    @Test(arguments: [DocumentModel.Mode.live, .source])
+    func marksTheLinesThatClaudeChanged(mode: DocumentModel.Mode) async throws {
+        let root = try folder()
+        defer { try? FileManager.default.removeItem(at: root) }
+        let model = DocumentModel(mode: mode, autosaveDelay: .seconds(60))
+        let window = window(for: model)
+        defer { window.close() }
+        let id = DocumentID(root: root, path: "a.md")
+        try Data("---\nn: x\n---\nOne\n\nTwo new\n\nThree\n".utf8).write(to: id.url)
+        await model.open(id)
+        let view = try await textView(in: window, mode: mode, showing: mode == .live ? "One" : "---")
+        model.textBeforeClaude = "---\nn: x\n---\nOne\n\nTwo\n\nThree\n"
+
+        func bars() -> [NSRect] {
+            func find(_ view: NSView) -> ChangeMarksView? {
+                view as? ChangeMarksView ?? view.subviews.lazy.compactMap(find).first
+            }
+            return window.contentView.flatMap(find)?.bars() ?? []
+        }
+        func wait(_ check: () -> Bool) async throws {
+            for _ in 0..<200 where !check() { try await Task.sleep(for: .milliseconds(20)) }
+            #expect(check())
+        }
+        try await wait { bars().count == 1 }
+        let first = try #require(bars().first)
+        view.insertText("Zero\n\n", replacementRange: NSRange(location: mode == .live ? 0 : 13, length: 0))
+        // The typed lines are different from the old text too.
+        try await wait { bars().count == 2 && (bars().last?.minY ?? 0) > first.minY }
+        model.textBeforeClaude = nil
+        try await wait { bars().isEmpty }
     }
 }

@@ -104,6 +104,16 @@ struct MarkdownLinkTests {
 }
 
 struct LineDiffTests {
+    @Test func findsTheChangedLinesWithTheirPlaces() {
+        func changed(_ old: String, _ new: String) -> [String] {
+            let source = new + "\n"
+            return LineDiff.changedLines(from: old, to: new).map { (source as NSString).substring(with: $0) }
+        }
+        #expect(changed("a\nb\nc", "a\nB 🚀\nnew\nc\nd") == ["B 🚀\nnew\n", "d\n"])
+        #expect(changed("a\nb", "a").isEmpty && changed("a", "a").isEmpty)
+        #expect(changed("", "x\n") == ["x\n"])
+    }
+
     @Test func showsChangesWithContext() {
         let old = (1...10).map(String.init).joined(separator: "\n")
         let new = old.replacingOccurrences(of: "5", with: "five")

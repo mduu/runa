@@ -31,12 +31,34 @@ public struct DocumentScreen<BlockOverlay: View>: View {
                     FindBar(link: model.link, isEditable: !model.isReadOnly) { model.isFindPresented = false }
                 }
                 editor(document).id(document)
+                    .overlay {
+                        if !model.changedLines.isEmpty {
+                            ChangeMarks(
+                                link: model.link, lines: model.changedLines,
+                                offset: model.mode == .live ? (model.frontmatterBlock as NSString).length : 0
+                            )
+                            .accessibilityHidden(true)
+                        }
+                    }
+                    .task(id: ChangeKey(old: model.textBeforeClaude, new: model.text)) {
+                        await model.findChangedLines()
+                    }
             }
         }
         .background(RunaColor.surfacePrimary)
         .background(WindowReader(link: model.link))
         .reportsUndo(to: model.link)
         .sheet(isPresented: $showsChanges) { changes }
+    }
+
+    private struct ChangeKey: Equatable {
+        let old: String?
+        let new: String?
+
+        init(old: String?, new: String) {
+            self.old = old
+            self.new = old == nil ? nil : new
+        }
     }
 
     @ViewBuilder private func editor(_ document: DocumentID) -> some View {

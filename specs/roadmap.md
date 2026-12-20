@@ -16,7 +16,7 @@ Status: ✅ done · 🚧 in progress · ⏳ open
 | M6 | Git: status in the tree and per worktree, commit sheet with the changes, pull with rebase, push, activity indicator, errors, rebase in progress | ✅ |
 | M7 | Worktrees: the current worktree and switching, the same file in another worktree, creating worktrees in Runa's folder, where a change goes (policy as a tested table), registry and automatic cleanup, removing on a click. *The question when in doubt and the setting per repository come with the orders in M9.* | ✅ |
 | M8 | Terminal: panel with tabs (SwiftTerm, setup from Sylvra), starts in the current worktree, clickable Markdown paths, *Open in Claude Code*, external terminal | ✅ |
-| M9 | Claude: provider for the local CLI (from Sylvra), writing tools with proposals in place, chat with questions and orders, AI accent on changed parts, undo of an order, commit message draft, usage rings  *Open: marks on the changed parts inside a document.* | 🚧 |
+| M9 | Claude: provider for the local CLI (from Sylvra), writing tools with proposals in place, chat with questions and orders, AI accent on changed parts, undo of an order, commit message draft, usage rings | ✅ |
 | M10 | Files: new file and folder, rename, move, Trash; Reveal in Finder, Copy Path; `open -a Runa <file>`; default app for Markdown, a window for a file outside the folders | ✅ |
 | M11 | Polish and release: app icon, colours, animations, settings, performance targets, About with acknowledgements, Developer ID release, self-update, README screenshots *Done: app icon, settings, About.* | 🚧 |
 
@@ -137,7 +137,7 @@ Claude (M9, 2026-12-20):
 - **The kind of a message stands in the message**, not in the system prompt. The CLI keeps the first system prompt for the whole session, so an order after a question was refused.
 - **Own copies for the undo**: before an order, Runa copies the worktree's Markdown files into its own folder. The text that the CLI reports has only LF, so it cannot bring back a file with CRLF. A file that changed after the order stays as it is.
 - **A proposal shows in a panel**, not between the lines: the editor engine has no place for it.
-- **Claude's mark is on the file**, not on the changed lines. The engine does not report where a line is on the screen.
+- **Claude's mark is on the file and beside the changed lines.** Runa compares the text with the text from before the last order. Lines that the user changes after the order get the mark too, until *Accept* or a commit. Removed lines show only in *Show Changes*.
 - **An order on the default branch goes to a new worktree.** Runa cannot know that it will touch only the open document. The user can choose *Here* before sending.
 
 Look (2026-12-20, product owner: "as beautiful as Sylvra", with the AI and user colours):

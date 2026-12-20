@@ -349,7 +349,7 @@ protocol AgentProvider: Sendable {
 
 - **Context** handed to every run: the path of the open document and its text, the selection if any, the repository's agent setup (`AGENTS.md`, `CLAUDE.md`, and what they point to, read by the agent itself), the worktree and branch.
 - **A session per chat**, resumed with the CLI's session resume, so a follow-up keeps its context. Chats belong to a repository; their history lies in Runa's folder, never in the repository.
-- **Orders**: before it starts, §10.3 picks the place. The run's file edits arrive as changes on disk and go through §6.6 like any other. Runa keeps the text each touched file had before the order, so the changed parts can be marked with the AI accent and the order can be undone as a whole (how the pre-images are taken reliably is an open question, §19).
+- **Orders**: before it starts, §10.3 picks the place. The run's file edits arrive as changes on disk and go through §6.6 like any other. Runa keeps the text each touched file had before the order, so the changed lines can be marked with the AI accent and the order can be undone as a whole. The marks are a view over the editor (`ChangeMarks`) that asks the text layout where the lines are. The engine does not know about them.
 - **Stop** ends the process; what it wrote so far stays and is marked like the rest.
 - **Language and model** per chat, defaults in the settings.
 

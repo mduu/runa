@@ -44,6 +44,10 @@ public final class DocumentModel {
     public var isFindPresented = false
     public internal(set) var scrollRequest: ScrollRequest?
 
+    /// The text from before Claude's last change. The editor marks the lines that are different.
+    public var textBeforeClaude: String?
+    var changedLines: [NSRange] = []
+
     /// The text on disk, for *Show Changes*.
     public private(set) var textOnDisk = ""
 
@@ -160,6 +164,8 @@ public final class DocumentModel {
         isDirty = false
         isFindPresented = false
         scrollRequest = nil
+        textBeforeClaude = nil
+        changedLines = []
     }
 
     private func park() {
@@ -370,30 +376,5 @@ extension DocumentModel {
             problem = nil
             await checkDisk()
         }
-    }
-}
-
-extension DocumentModel {
-    // MARK: Navigation in the document
-
-    public func scroll(to range: NSRange) {
-        scrollRequest = ScrollRequest(range: range)
-    }
-
-    /// Jumps to a heading by its anchor.
-    public func scroll(toAnchor anchor: String) {
-        let wanted = anchor.lowercased()
-        if let item = Outline.items(in: text).first(where: { $0.anchor == wanted }) { scroll(to: item.range) }
-    }
-
-    /// Jumps to a line (from 0).
-    public func scroll(toLine line: Int) {
-        let source = text as NSString
-        var location = 0
-        for _ in 0..<line where location < source.length {
-            location = NSMaxRange(source.lineRange(for: NSRange(location: location, length: 0)))
-        }
-        guard location < source.length else { return }
-        scroll(to: source.lineRange(for: NSRange(location: location, length: 0)))
     }
 }

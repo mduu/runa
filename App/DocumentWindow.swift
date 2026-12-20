@@ -72,11 +72,26 @@ extension DocumentWindow {
 
     /// The text from before the last order against the file now.
     func showChanges(of order: ChatMessage, path: String) {
-        let before = chat.archive.original(of: path, order: order.id)
-        let text = (try? Data(contentsOf: before)).flatMap(TextFile.init)?.text ?? ""
         comparison = Comparison(
-            path: path, text: text, place: String(localized: "before the order"),
+            path: path, text: Self.text(before: order, path: path, in: chat),
+            place: String(localized: "before the order"),
             other: order.root.appending(path: path), otherPlace: String(localized: "now"))
+    }
+
+    /// Shows in the document which lines the last order changed.
+    func markChanges() async {
+        guard let id = document.document, let order = chat.lastOrder(for: id.path, in: id.root) else {
+            document.textBeforeClaude = nil
+            return
+        }
+        let text = Self.text(before: order, path: id.path, in: chat)
+        if document.document == id { document.textBeforeClaude = text }
+    }
+
+    /// Empty for a file that the order made.
+    private static func text(before order: ChatMessage, path: String, in chat: ChatModel) -> String {
+        let file = chat.archive.original(of: path, order: order.id)
+        return (try? Data(contentsOf: file)).flatMap(TextFile.init)?.text ?? ""
     }
 
     // MARK: Links
