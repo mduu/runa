@@ -244,17 +244,6 @@ extension AppModel {
         await activate(worktree, in: place.folder)
         return worktrees.errorMessage == nil
     }
-
-    // MARK: Pull request
-
-    /// The page for a pull request, when the branch of the open worktree is on the server.
-    func pullRequestPage() async -> URL? {
-        guard let place = currentPlace, !place.worktree.isMain, let branch = place.worktree.branch,
-            let status = currentStatus, status.upstream != nil, status.ahead == 0,
-            let page = await git.webPage(of: place.worktree.url)
-        else { return nil }
-        return RemotePage.pullRequest(on: page, from: branch, to: defaultBranch(of: place.folder))
-    }
 }
 
 struct ProtectedQuestions: ViewModifier {

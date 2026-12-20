@@ -124,9 +124,7 @@ struct ChangeSteps: View {
     let model: AppModel
     let state: ChangeState
     let close: () -> Void
-    @State private var pullRequest: URL?
     @State private var lastFetch: Date?
-    @Environment(\.openURL) private var openURL
 
     var body: some View {
         VStack(alignment: .leading, spacing: 14) {
@@ -151,7 +149,6 @@ struct ChangeSteps: View {
             Text("Runa commits, pushes and merges nothing by itself.").font(.callout).foregroundStyle(.secondary)
         }
         .task(id: LoadKey(root: model.currentRoot, status: model.currentStatus, running: model.git.running)) {
-            pullRequest = await model.pullRequestPage()
             lastFetch = if let root = model.currentRoot { await model.git.lastFetch(of: root) } else { nil }
         }
     }
@@ -203,12 +200,7 @@ struct ChangeSteps: View {
             title: "On the branch \(branch)",
             text: "The branch is separate from \(main). Its changes come to \(main) when somebody merges it."
         ) {
-            if let pullRequest {
-                Button("Open a Pull Request") {
-                    close()
-                    openURL(pullRequest)
-                }
-            }
+            if let root = model.currentRoot { PullRequestButtons(model: model, root: root, willOpen: close) }
         }
     }
 

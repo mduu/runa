@@ -2,13 +2,28 @@ import Foundation
 
 /// The web page of a remote.
 public enum RemotePage {
+    /// `github.com`, or a server of a company such as `github.example.com`.
+    public static func isGitHub(_ page: URL) -> Bool {
+        let host = page.host()?.lowercased() ?? ""
+        return host == "github.com" || host.hasPrefix("github.")
+    }
+
     /// The page that opens a pull request for a branch. Only for GitHub.
-    public static func pullRequest(on page: URL, from branch: String, to base: String) -> URL? {
-        guard page.host()?.lowercased() == "github.com",
+    static func pullRequest(on page: URL, from branch: String, to base: String, text: PullRequestText? = nil) -> URL? {
+        guard isGitHub(page),
             var parts = URLComponents(url: page, resolvingAgainstBaseURL: false)
         else { return nil }
         parts.path += "/compare/\(base)...\(branch)"
         parts.queryItems = [URLQueryItem(name: "expand", value: "1")]
+        if let text {
+            // GitHub refuses a very long address.
+            parts.queryItems? += [
+                URLQueryItem(name: "title", value: text.title),
+                URLQueryItem(name: "body", value: String(text.body.prefix(4_000))),
+            ]
+            // A plus sign would arrive as a space.
+            parts.percentEncodedQuery = parts.percentEncodedQuery?.replacingOccurrences(of: "+", with: "%2B")
+        }
         return parts.url
     }
 

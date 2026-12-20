@@ -14,7 +14,6 @@ Ideas that are not scheduled. They come from writing the concept and are **not a
 
 ## Git
 
-- **Open the pull request** from Runa (`gh`), for a worktree's branch.
 - **Discard changes** of a file (with confirmation).
 - Word-level marks in the commit sheet's diff (adapt Sylvra's diff engine).
 

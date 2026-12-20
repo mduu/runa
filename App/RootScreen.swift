@@ -70,6 +70,7 @@ struct RootScreen: View {
         }
         .modifier(PushQuestion(model: model))
         .modifier(ProtectedQuestions(model: model))
+        .modifier(PullRequestSheets(model: model))
         .task(id: model.chatRepository) { await model.loadDefaultBranch() }
         .confirmationDialog(
             "There are uncommitted changes", isPresented: presence(Bindable(model.git).pullNeedsDecision),

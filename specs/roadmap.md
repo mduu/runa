@@ -203,3 +203,8 @@ Git without an open document (2026-12-20, on request of the product owner):
 
 - **A repository has a page.** The other way, a document of one repository with git buttons for a different one, would hide where a commit goes.
 - **Fetch on a click**, for one repository or all. An automatic fetch contradicts product rule 4 and is a decision of the product owner.
+
+Pull requests (2026-12-20, on request of the product owner):
+
+- **Created with the user's `gh`**, as Claude runs with the user's CLI: no credentials in Runa. GitHub only.
+- **The draft by Claude needs a click**, as for commit messages (product rule 13).

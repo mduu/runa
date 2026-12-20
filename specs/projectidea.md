@@ -125,7 +125,7 @@ The first goal is **one person's workflow**. Team features are not planned.
   - **When the signals disagree, Runa asks**, once, with the two choices and its reason. The answer can be kept per repository: *Ask*, *Always a worktree*, *Always here*.
 - **New worktrees** are created outside the repository, in Runa's own folder, from the tip of the current branch, with a short readable branch name.
 - **They do not pile up.** When the branch of a worktree that Runa made is merged, or the worktree has no changes and no commits of its own, Runa asks if it can remove it. Runa never offers this for a worktree with uncommitted files or commits that are on no remote, and never for one it did not make.
-- **From a worktree to the main line**: commit, push, then the pull request on GitHub (Runa offers the link). Runa does not merge.
+- **From a worktree to the main line**: commit, push, then the pull request on GitHub (Runa creates it on a click, with the user's `gh`). Runa does not merge.
 
 ### 5.10 Claude
 - **The local Claude Code CLI** does the work, with the user's own login: the subscription is used, never an API key. Runa only starts the CLI. Without Claude Code installed, these features are quietly absent.
@@ -200,5 +200,5 @@ For the product owner; until answered, the assumption in brackets holds.
 6. **Documents open editable**, with the lock as an opt-in per document (*assumed: yes*).
 7. **What an order may touch**: Markdown files only and no commands by default, with more only in the terminal (*assumed: yes; a per-repository opt-in for more is in the backlog*).
 8. **New worktree on the default branch**: an order placed while on the default branch goes to a new worktree without asking (*assumed: yes, unless it only touches the open document*).
-9. **Pull requests**: Runa only offers the link to GitHub after a push (*assumed: yes; creating it with `gh` is in the backlog*).
+9. **Pull requests**: Runa creates them with the user's `gh`, on a click (*decided by the product owner, 2026-12-20*).
 10. **Removing foreign worktrees**: Runa offers it on a click with a warning, but never does it by itself (*assumed: yes*).

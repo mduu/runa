@@ -58,6 +58,14 @@ final class AppModel: DocumentWindow {
     /// Repositories in which the user wants to stay on the default branch, until Runa quits.
     @ObservationIgnored var stayingRepositories: Set<String> = []
     var protectedQuestion: ProtectedQuestion?
+    @ObservationIgnored var pullRequestService = PullRequestService()
+    var pullRequestRequest: PullRequestSheet.Request?
+    /// The links, by repository and branch.
+    var pullRequests: [String: URL]
+    /// Runa asks once for each branch, until it quits.
+    @ObservationIgnored var declinedPullRequests: Set<String> = []
+    /// The user wants a pull request after the push that runs now.
+    @ObservationIgnored var wantsPullRequest: URL?
     @ObservationIgnored var protectedAnswer: CheckedContinuation<ProtectedAnswer, Never>?
     @ObservationIgnored var isQuitting = false
     var errorMessage: String?
@@ -99,6 +107,7 @@ final class AppModel: DocumentWindow {
         self.defaults = defaults
         preferences = Self.loadPreferences(defaults)
         mainRules = Self.loadMainRules(defaults)
+        pullRequests = Self.loadPullRequests(defaults)
         refusingRepositories = Set(defaults.stringArray(forKey: AppSettings.refusingRepositories) ?? [])
         let service = GitService()
         library = LibraryModel(worktreeLister: GitWorktreeLister(), statusProvider: service)
@@ -116,10 +125,12 @@ final class AppModel: DocumentWindow {
         }
         git.beforeAction = { [weak self] in await self?.document.flush() }
         git.afterAction = { [weak self] root in
+            let didPush = self?.git.justDone == .push
             if self?.arrival?.root == root { self?.arrival = nil }
             await self?.document.checkDisk()
             await self?.library.refresh(root: root)
             self?.findFinishedWorktrees(isRequested: true)
+            if didPush { await self?.pushEnded(root) }
         }
         terminal.openFile = { [weak self] in self?.openFromTerminal($0) }
         updates.saveAll = { [weak self] in

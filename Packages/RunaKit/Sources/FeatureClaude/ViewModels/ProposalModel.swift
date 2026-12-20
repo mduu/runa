@@ -127,17 +127,42 @@ public final class ProposalModel {
 
 /// A commit message from a diff. No tools.
 public struct CommitMessageWriter: Sendable {
-    /// A longer diff does not make the message better.
-    static let limit = 60_000
     private let provider: any AgentProvider
 
     public init(provider: any AgentProvider = ClaudeCodeProvider()) { self.provider = provider }
 
     public func message(for diff: String, model: String) async throws -> String {
+        try await provider.answer(
+            to: "<diff>\n\(diff.prefix(AgentRequest.materialLimit))\n</diff>", with: Prompts.commitMessage, model: model
+        )
+    }
+}
+
+/// The title and the description of a pull request, from its commits and its diff. No tools.
+public struct PullRequestWriter: Sendable {
+    private let provider: any AgentProvider
+
+    public init(provider: any AgentProvider = ClaudeCodeProvider()) { self.provider = provider }
+
+    /// The first line is the title.
+    public func text(for material: String, model: String) async throws -> String {
+        try await provider.answer(
+            to: String(material.prefix(AgentRequest.materialLimit)), with: Prompts.pullRequest, model: model)
+    }
+}
+
+extension AgentRequest {
+    /// A longer diff does not make the text better.
+    static let materialLimit = 60_000
+}
+
+extension AgentProvider {
+    /// One answer to one text.
+    fileprivate func answer(to prompt: String, with systemPrompt: String, model: String) async throws -> String {
         let request = AgentRequest(
-            task: .text, prompt: "<diff>\n\(diff.prefix(Self.limit))\n</diff>", systemPrompt: Prompts.commitMessage,
+            task: .text, prompt: prompt, systemPrompt: systemPrompt,
             directory: FileManager.default.temporaryDirectory, model: model)
-        for try await event in provider.run(request) {
+        for try await event in run(request) {
             if case .finished(let text, let isError) = event {
                 if isError { throw AgentError.failed(text) }
                 return text.trimmingCharacters(in: .whitespacesAndNewlines)

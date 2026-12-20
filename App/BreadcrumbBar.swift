@@ -141,19 +141,20 @@ private struct BreadcrumbButtonStyle: ButtonStyle {
     }
 }
 
-/// Copies the name of the branch, and says so for a moment.
-private struct CopyButton: View {
+/// Copies a text, and says so for a moment.
+struct CopyButton: View {
     let text: String
+    var title: LocalizedStringKey = "Copy the branch name"
     @State private var didCopy = false
 
     var body: some View {
-        Button(didCopy ? "Copied" : "Copy the Branch Name", systemImage: didCopy ? "checkmark" : "doc.on.doc") {
+        Button(didCopy ? "Copied" : title, systemImage: didCopy ? "checkmark" : "doc.on.doc") {
             NSPasteboard.general.clearContents()
             NSPasteboard.general.setString(text, forType: .string)
             didCopy = true
         }
         .buttonStyle(BreadcrumbButtonStyle())
-        .help(didCopy ? "Copied" : "Copy the branch name")
+        .help(didCopy ? "Copied" : title)
         .task(id: didCopy) {
             guard didCopy else { return }
             try? await Task.sleep(for: .seconds(1.2))
@@ -165,16 +166,6 @@ private struct CopyButton: View {
 /// Says that the window shows a worktree, and how to leave it. On the main working copy, it says what arrived.
 struct WorktreeBar: View {
     let model: AppModel
-    /// For a pushed branch, if the default branch takes no direct changes.
-    @State private var pullRequest: URL?
-    @Environment(\.openURL) private var openURL
-
-    private struct PageKey: Equatable {
-        let root: URL?
-        let status: RepositoryStatus?
-        let isProtected: Bool
-    }
-
     private var isProtected: Bool { model.currentPlace.map { model.isProtected($0.folder) } ?? false }
 
     var body: some View {
@@ -190,16 +181,12 @@ struct WorktreeBar: View {
             } actions: {
                 Button("Show \(main.displayName)", systemImage: "house") { model.backToMain() }
                     .help("Go to \(main.displayName). Your changes stay in this worktree.")
-                if let pullRequest {
-                    Button("Open a Pull Request", systemImage: "arrow.up.right") { openURL(pullRequest) }
-                        .help(Text(verbatim: pullRequest.absoluteString))
-                } else if !isProtected {
+                if isProtected || model.currentRoot.flatMap(model.knownPullRequest) != nil {
+                    if let root = model.currentRoot { PullRequestButtons(model: model, root: root) }
+                } else {
                     Button("Copy Changes to \(main.displayName)…") { model.requestBring() }
                         .help("Puts the changes into \(main.displayName), without a commit. You see the files first.")
                 }
-            }
-            .task(id: PageKey(root: model.currentRoot, status: model.currentStatus, isProtected: isProtected)) {
-                pullRequest = isProtected ? await model.pullRequestPage() : nil
             }
         } else if let arrival = model.arrival, arrival.root == model.currentRoot {
             bar(symbol: "tray.and.arrow.down") {

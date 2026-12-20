@@ -92,9 +92,28 @@ struct GitMenuItems: View {
             Button("Pull") { Task { await model.git.pull(root) } }.disabled(isOff || status.upstream == nil)
             Button(status.upstream == nil ? "Publish the Branch" : "Push") { Task { await model.git.push(root) } }
                 .disabled(isOff || status.branch == nil || (status.upstream != nil && status.ahead == 0))
+            PullRequestButtonsInMenu(model: model, root: root)
             Button("Check the Server for New Commits") { Task { await model.git.fetch(root) } }
                 .disabled(model.git.running != nil)
             Divider()
+        }
+    }
+}
+
+/// In a menu, the copy button is an item with a text.
+struct PullRequestButtonsInMenu: View {
+    let model: AppModel
+    let root: URL
+
+    var body: some View {
+        if let known = model.knownPullRequest(for: root) {
+            Button("Open Pull Request \(known.number)") { NSWorkspace.shared.open(known.url) }
+            Button("Copy the Link of the Pull Request") {
+                NSPasteboard.general.clearContents()
+                NSPasteboard.general.setString(known.url.absoluteString, forType: .string)
+            }
+        } else {
+            PullRequestButtons(model: model, root: root)
         }
     }
 }

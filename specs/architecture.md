@@ -256,6 +256,16 @@ Runa uses **the user's git** through `ProcessRunner`, always with argument array
 - `ChangesScreen` shows the result over the editor. The editor stays below it with its undo. The same view shows a different worktree, the changes by Claude and a conflict with the disk.
 - The commits load again when the git state of the working copy changes.
 
+### 9.2 Pull requests
+
+Runa creates a pull request on GitHub with the user's own GitHub CLI (`gh`) and its login. Runa has no credentials and calls no API.
+
+- **When**: after a push of a branch, if the default branch is protected (§10.6), and else on a click. Runa asks once for each branch until it quits. Before that, `gh pr list` looks for an open one, and Runa only shows its link.
+- **Text**: one commit gives the title and the description, several commits give a list, and a template of the repository wins for the description. *Draft* sends the commits, the template and the diff to Claude, on a click, as for a commit message (§11.5).
+- **The link** is kept for each repository and branch in the settings of the app.
+- **Without `gh`, or after an error**, *Continue in the Browser* opens GitHub's page with the same text.
+- Runa does not merge, review or close a pull request.
+
 ## 10. Worktrees (`FeatureWorktrees`)
 
 Agentic work happens in worktrees, and they are short-lived. Runa shows them as they are, picks the right one for a change, and removes its own when they are done.
@@ -339,7 +349,7 @@ Runa asks no server about this. On a protected default branch, Runa **asks befor
 - **Commit**: the changed Markdown files move to a new worktree. Runa proves each copy before the file on `main` goes back to the last commit.
 - **A refused push**: the commits stay on the new branch, and `git reset --keep` takes `main` back to the state of the server. Git refuses if a file with open changes is in the way.
 
-While Runa quits, it does not ask: the text is saved where it is. After the push, the bar of the worktree offers the page for a pull request (GitHub only). Runa makes no pull request itself.
+While Runa quits, it does not ask: the text is saved where it is. After the push, Runa asks if it can create a pull request (§9.2).
 
 ## 11. Claude (`FeatureClaude`)
 

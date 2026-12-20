@@ -189,6 +189,9 @@ The diagram lies over its code block and fits into the block's frame (`architect
 
 - **A push that would leave changes behind** asks first: `Commit and Push…`, `Push Without Them` or `Cancel`. It asks for Markdown files that are not committed, and for a new branch without a commit.
 
+- **Pull request**: after a push in a repository that takes changes only through a branch, a sheet asks for one. It has the title, the description, *Not ready for review* and ✦ *Draft*. `Not Now` is always there. At the end it shows the link with `Copy Link` and `Open on GitHub`.
+  - Later, the link and a copy button stand in the bar of the worktree, in the state of the changes and in the menus. Without a pull request, `Create Pull Request…` is there. It says `Push and Create Pull Request…` if it has to push first.
+
 ### 9.1 Changes and history of a file
 
 - **Changes** (± in the toolbar, ⌥⌘D) lays a page over the editor: the document with everything since the last commit. A new passage has a green tint, a removed one is red and struck through, a changed one is amber, with the old and the new words in it. A sign beside the passage repeats the colour.

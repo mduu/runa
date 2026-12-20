@@ -95,6 +95,7 @@ struct RunaCommands: Commands {
             .keyboardShortcut("x", modifiers: [.option, .command]).disabled(isOff)
         Button("Push") { if let root { Task { await model.git.push(root) } } }
             .keyboardShortcut("p", modifiers: [.option, .command]).disabled(isOff)
+        if file == nil, let root { PullRequestButtonsInMenu(model: model, root: root) }
         Button("Check the Server for New Commits") { if let root { Task { await model.git.fetch(root) } } }
             .disabled(isOff)
         Button("Check All Servers") { model.fetchAll() }.disabled(model.git.running != nil)
