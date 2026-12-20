@@ -173,3 +173,10 @@ Raw HTML (2026-12-20, product owner: yes to drawing the common tags, no web view
 - **An image from the web shows as its name in a frame**, for example a badge. Runa loads nothing from the web.
 - **Comments stay visible.** They can hold instructions for agents.
 - **Markdown between two HTML blocks** (`<div align="center">`, an empty line, text) is not centred.
+
+Changes, history and names (2026-12-20, wishes of the product owner):
+
+- **The changes are a page over the editor**, not marks in it. The editor has no place for text that is gone.
+- **The history is for one file and only to read.** Going back to an old version is not part of it.
+- **Names**: *Ask* and *Change* instead of *Question* and *Order*, *Rewrite with Claude* instead of *Ask Claude About the Text*.
+- **Two models**: Opus for the chat, Sonnet to rewrite text and for commit messages. A model that the user chose before stays for the chat.

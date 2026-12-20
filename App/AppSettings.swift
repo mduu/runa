@@ -11,6 +11,7 @@ enum AppSettings {
     static let columnWidth = "editor.columnWidth"
     static let lastDocument = "window.lastDocument"
     static let claudeModel = "claude.model"
+    static let writingModel = "claude.writingModel"
     static let claudeLanguage = "claude.language"
     static let changeTargets = "worktrees.changeTargets"
     static let recentDocuments = "recentDocuments"

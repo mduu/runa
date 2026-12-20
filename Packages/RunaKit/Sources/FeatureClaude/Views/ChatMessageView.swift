@@ -93,7 +93,7 @@ struct ChatMessageView: View {
             } else if !isRunning {
                 HStack {
                     Button("Review Changes…") { actions.review(message) }
-                    Button("Undo This Order") { actions.undo(message) }
+                    Button("Undo This Change") { actions.undo(message) }
                     if let discard = actions.discardWorktree(message) {
                         Button("Discard Worktree…", action: discard)
                     }

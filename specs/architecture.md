@@ -249,6 +249,13 @@ Runa uses **the user's git** through `ProcessRunner`, always with argument array
 - **Every git action runs in one worktree**: the current one of the repository (§10). Status is kept per watched worktree.
 - **Commit message draft**: on a click, the diff of the ticked files goes to Claude (§11.5) and a message comes back into the field. Runa adds no trailer.
 
+### 9.1 Changes and history of a file
+
+- `HistoryModel` reads the commits of the open file with `git log --follow`, at most 300, and the texts with `git show`. All calls only read.
+- `ChangeReview` compares two texts. It splits them into passages (heading, paragraph, list item, table, code), lines up the equal ones, then the similar ones between them, and compares those word by word. It is pure and runs off the main actor.
+- `ChangesScreen` shows the result over the editor. The editor stays below it with its undo. The same view shows a different worktree, the changes by Claude and a conflict with the disk.
+- The commits load again when the git state of the working copy changes.
+
 ## 10. Worktrees (`FeatureWorktrees`)
 
 Agentic work happens in worktrees, and they are short-lived. Runa shows them as they are, picks the right one for a change, and removes its own when they are done.

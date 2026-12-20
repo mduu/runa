@@ -16,7 +16,6 @@ Ideas that are not scheduled. They come from writing the concept and are **not a
 
 - **Open the pull request** from Runa (`gh`), for a worktree's branch.
 - **Discard changes** of a file (with confirmation).
-- **History of a file**: its commits, each as a rendered before and after.
 - **Fetch** on a click, to see what is behind without pulling.
 - Word-level marks in the commit sheet's diff (adapt Sylvra's diff engine).
 

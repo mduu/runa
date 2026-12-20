@@ -22,6 +22,7 @@ final class AppModel: DocumentWindow {
     let terminal: TerminalModel
     let worktrees = WorktreesModel()
     let chat = ChatModel()
+    let history = HistoryModel()
     let proposals = ProposalModel()
     let search = SearchModel()
     let diagrams = MermaidRenderer()
@@ -45,7 +46,7 @@ final class AppModel: DocumentWindow {
     var errorMessage: String?
 
     fileprivate(set) var recent: [DocumentID] = []
-    fileprivate var history: [DocumentID] = []
+    fileprivate var visited: [DocumentID] = []
     private var historyIndex = -1
     @ObservationIgnored let defaults: UserDefaults
     /// The files outside the user's folders that have a window.
@@ -150,55 +151,14 @@ final class AppModel: DocumentWindow {
         }
     }
 
-    /// `--show <view>`: a view to show at launch (used by scripts/screenshot.sh).
-    private func presentLaunchViews() {
-        let front = frontWindow
-        let views: [String: () -> Void] = [
-            "source": { front.document.mode = .source },
-            "outline": { front.isInspectorPresented = true },
-            "claude": { front.showChat() },
-            "order": {
-                front.draft.task = .order
-                front.showChat()
-            },
-            "writing-tools": { front.askClaude() },
-            "terminal": { front.terminal.show() },
-            "quickopen": { self.isQuickOpenPresented = true },
-            "find": { front.document.isFindPresented = true },
-            "search": { self.search.isPresented = true },
-            "commit": { self.commitRoot = self.currentRoot.map { CommitRoot(url: $0) } },
-            "update": { self.updates.present(UpdateModel.sample) },
-            "about": { self.windows.about() },
-            "settings": { self.windows.settings() },
-            "worktrees": { self.isWorktreePickerPresented = true },
-            "new-worktree": { self.requestNewWorktree() },
-            "remove-worktree": {
-                if let place = self.currentPlace { self.requestRemoval(of: place.worktree, in: place.folder) }
-            },
-            "compare": {
-                let trees = self.currentPlace.flatMap { self.library.worktrees[$0.folder.id] } ?? []
-                if let other = trees.last(where: { $0.url.path != self.currentRoot?.path }) {
-                    self.compare(with: other)
-                }
-            },
-        ]
-        let arguments = CommandLine.arguments
-        for (flag, view) in zip(arguments, arguments.dropFirst()) where flag == "--show" { views[view]?() }
-    }
-
-    /// `--open <path>`: folders and files to open at launch (used by scripts/screenshot.sh).
-    private var launchURLs: [URL] {
-        let arguments = CommandLine.arguments
-        return arguments.indices.filter { arguments[$0] == "--open" && arguments.indices.contains($0 + 1) }
-            .map { URL(fileURLWithPath: arguments[$0 + 1]) }
-    }
-
     // MARK: Where the user is
 
     /// The working copy of the open document, else the first one.
     var currentRoot: URL? {
         document.document?.root ?? library.folders.first.map(library.currentRoot(of:))
     }
+
+    var gitChange: RepositoryStatus? { document.document == nil ? nil : currentStatus }
 
     var currentStatus: RepositoryStatus? {
         currentRoot.flatMap { library.roots[$0.path]?.status }
@@ -235,8 +195,8 @@ final class AppModel: DocumentWindow {
         terminal.defaultDirectory = id.root
         terminal.defaultTitle = locationTitle
         if !isHistoryStep {
-            history = Array(history.prefix(historyIndex + 1)) + [id]
-            historyIndex = history.count - 1
+            visited = Array(visited.prefix(historyIndex + 1)) + [id]
+            historyIndex = visited.count - 1
         }
         recent = [id] + recent.filter { $0 != id }.prefix(29)
         defaults.set(try? JSONEncoder().encode(recent), forKey: AppSettings.recentDocuments)
@@ -244,15 +204,15 @@ final class AppModel: DocumentWindow {
     }
 
     var canGoBack: Bool { historyIndex > 0 }
-    var canGoForward: Bool { historyIndex + 1 < history.count }
+    var canGoForward: Bool { historyIndex + 1 < visited.count }
 
     func goBack() { step(-1) }
     func goForward() { step(1) }
 
     private func step(_ offset: Int) {
-        guard history.indices.contains(historyIndex + offset) else { return }
+        guard visited.indices.contains(historyIndex + offset) else { return }
         historyIndex += offset
-        let target = history[historyIndex]
+        let target = visited[historyIndex]
         Task { await show(target, isHistoryStep: true) }
     }
 
@@ -263,11 +223,11 @@ final class AppModel: DocumentWindow {
         }
     }
 
-    /// Takes the documents of removed worktrees out of the history.
+    /// Takes the documents of removed worktrees out of *Back* and *Forward*.
     func dropGoneDocuments() {
-        let current = history.indices.contains(historyIndex) ? history[historyIndex] : nil
-        history.removeAll { $0 != current && !FileManager.default.fileExists(atPath: $0.root.path) }
-        historyIndex = current.flatMap { history.lastIndex(of: $0) } ?? history.count - 1
+        let current = visited.indices.contains(historyIndex) ? visited[historyIndex] : nil
+        visited.removeAll { $0 != current && !FileManager.default.fileExists(atPath: $0.root.path) }
+        historyIndex = current.flatMap { visited.lastIndex(of: $0) } ?? visited.count - 1
     }
 }
 
@@ -323,7 +283,7 @@ extension AppModel {
         if document.document == old { await document.flush() }
         let new = try change()
         document.renamed(old, to: new)
-        history = history.map { $0 == old ? new : $0 }
+        visited = visited.map { $0 == old ? new : $0 }
         recent = recent.map { $0 == old ? new : $0 }
         await library.refresh(root: old.root)
         if document.document == new { library.reveal(new) }

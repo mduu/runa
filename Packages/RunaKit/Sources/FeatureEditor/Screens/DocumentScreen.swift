@@ -110,16 +110,11 @@ public struct DocumentScreen<BlockOverlay: View>: View {
     }
 
     private var changes: some View {
-        VStack(spacing: 0) {
-            HStack {
-                Text("− on disk, + your text").foregroundStyle(.secondary)
-                Spacer()
-                Button("Done") { showsChanges = false }.keyboardShortcut(.defaultAction)
-            }
-            .padding(12)
-            Divider()
-            DiffTextView(diff: LineDiff.text(from: model.textOnDisk, to: model.text))
-        }
-        .frame(minWidth: 680, minHeight: 440)
+        ChangesScreen(
+            title: String(localized: "Two versions of this file"),
+            subtitle: String(localized: "From the disk to your text"),
+            before: model.textOnDisk, after: model.text, appearance: appearance, close: { showsChanges = false }
+        )
+        .frame(minWidth: 720, idealWidth: 860, minHeight: 480, idealHeight: 640)
     }
 }

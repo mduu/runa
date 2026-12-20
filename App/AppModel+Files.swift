@@ -81,7 +81,7 @@ extension AppModel {
         return library.document(at: url) != nil
     }
 
-    private static func isInRepository(_ url: URL) -> Bool {
+    static func isInRepository(_ url: URL) -> Bool {
         var folder = url.deletingLastPathComponent()
         while folder.path != "/" {
             if FileManager.default.fileExists(atPath: folder.appending(path: ".git").path) { return true }

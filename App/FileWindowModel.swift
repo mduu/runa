@@ -1,6 +1,7 @@
 import AppKit
 import FeatureClaude
 import FeatureEditor
+import FeatureGit
 import FeatureTerminal
 import Foundation
 import Observation
@@ -14,6 +15,7 @@ final class FileWindowModel: DocumentWindow {
     let document: DocumentModel
     let terminal: TerminalModel
     let proposals = ProposalModel()
+    let history = HistoryModel()
     var draft = ChatDraft()
     var inspectorTab = InspectorTab.outline
     var isInspectorPresented = false
@@ -44,6 +46,8 @@ final class FileWindowModel: DocumentWindow {
     }
 
     var chat: ChatModel { app.chat }
+    /// A window of one file does not follow the state of a repository.
+    var gitChange: RepositoryStatus? { nil }
     var folder: URL { url.deletingLastPathComponent() }
     var currentRoot: URL? { folder }
     var name: String { url.lastPathComponent }

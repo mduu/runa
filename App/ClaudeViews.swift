@@ -1,30 +1,39 @@
 import DesignSystem
 import FeatureClaude
 import FeatureEditor
+import FeatureGit
 import FeatureWorktrees
 import RunaCore
 import SwiftUI
 
-/// The right side: the outline or the chat.
+/// The right side: the outline, the history or the chat.
 struct InspectorPanel<Claude: View>: View {
     let model: any DocumentWindow
     @ViewBuilder let claude: Claude
 
+    private var items: [SectionTabItem<InspectorTab>] {
+        var items = [SectionTabItem(tab: InspectorTab.outline, title: "Outline", symbol: "list.bullet.indent")]
+        if model.history.isAvailable {
+            items.append(SectionTabItem(tab: .history, title: "History", symbol: "clock.arrow.circlepath"))
+        }
+        if model.chat.isInstalled { items.append(SectionTabItem(tab: .claude, title: "Claude", symbol: "sparkles")) }
+        return items
+    }
+
+    /// A file without a history shows its outline.
+    private var tab: InspectorTab { items.contains { $0.tab == model.inspectorTab } ? model.inspectorTab : .outline }
+
     var body: some View {
         VStack(spacing: 0) {
-            if model.chat.isInstalled {
-                SectionTabBar(
-                    items: [
-                        SectionTabItem(tab: InspectorTab.outline, title: "Outline", symbol: "list.bullet.indent"),
-                        SectionTabItem(tab: .claude, title: "Claude", symbol: "sparkles"),
-                    ], selection: Binding(get: { model.inspectorTab }, set: { model.inspectorTab = $0 })
-                )
-                .padding(8)
+            if items.count > 1 {
+                SectionTabBar(items: items, selection: Binding(get: { tab }, set: { model.inspectorTab = $0 }))
+                    .padding(8)
                 Divider()
             }
-            if model.inspectorTab == .claude, model.chat.isInstalled {
-                claude
-            } else {
+            switch tab {
+            case .claude: claude
+            case .history: HistoryPanel(model: model.history)
+            case .outline:
                 OutlineView(items: Outline.items(in: model.document.text)) { model.document.scroll(to: $0.range) }
                     .scrollContentBackground(.hidden)
             }
@@ -134,7 +143,7 @@ struct ProposalOverlay: ViewModifier {
     func body(content: Content) -> some View {
         content
             .overlay(alignment: .bottom) {
-                ProposalPanel(model: model.proposals, modelName: model.claudeModel) { model.acceptProposal() }
+                ProposalPanel(model: model.proposals, modelName: model.writingModel) { model.acceptProposal() }
             }
             .onChange(of: model.document.text) { model.dropStaleProposal() }
             .onChange(of: model.document.document) { model.dropStaleProposal() }

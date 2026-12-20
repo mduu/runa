@@ -10,12 +10,8 @@ public struct CompareSheet: View {
     private let other: URL
     private let otherPlace: String
     @Environment(\.dismiss) private var dismiss
-    @State private var result: Result?
-
-    private enum Result: Equatable, Sendable {
-        case diff(String)
-        case equal, unreadable
-    }
+    @State private var otherText: String?
+    @State private var isUnreadable = false
 
     public init(path: String, text: String, place: String, other: URL, otherPlace: String) {
         self.path = path
@@ -26,38 +22,25 @@ public struct CompareSheet: View {
     }
 
     public var body: some View {
-        VStack(spacing: 0) {
-            HStack {
-                VStack(alignment: .leading, spacing: 2) {
-                    Text(verbatim: path).font(.headline)
-                    Text("− \(place), + \(otherPlace)").foregroundStyle(.secondary)
+        Group {
+            if isUnreadable {
+                ContentUnavailableView {
+                    Label("Runa cannot read the other file", systemImage: "exclamationmark.triangle")
+                } actions: {
+                    Button("Done") { dismiss() }.keyboardShortcut(.defaultAction)
                 }
-                Spacer()
-                Button("Done") { dismiss() }.keyboardShortcut(.defaultAction)
+            } else {
+                ChangesScreen(
+                    title: path, subtitle: String(localized: "From \(place) to \(otherPlace)"),
+                    before: otherText == nil ? nil : text, after: otherText ?? "", appearance: EditorAppearance(),
+                    close: { dismiss() })
             }
-            .padding(12)
-            Divider()
-            Group {
-                switch result {
-                case .diff(let diff): DiffTextView(diff: diff)
-                case .equal: ContentUnavailableView("The files are the same", systemImage: "equal")
-                case .unreadable:
-                    ContentUnavailableView("Runa cannot read the other file", systemImage: "exclamationmark.triangle")
-                case nil: ProgressView()
-                }
-            }
-            .frame(maxWidth: .infinity, maxHeight: .infinity)
         }
-        .frame(minWidth: 680, minHeight: 440)
+        .frame(minWidth: 720, idealWidth: 860, minHeight: 480, idealHeight: 640)
         .task {
-            let (text, other) = (text, other)
-            result = await Task.detached { Self.compare(text, with: other) }.value
+            let other = other
+            otherText = await Task.detached { (try? Data(contentsOf: other)).flatMap(TextFile.init)?.text }.value
+            isUnreadable = otherText == nil
         }
-    }
-
-    private nonisolated static func compare(_ text: String, with other: URL) -> Result {
-        guard let data = try? Data(contentsOf: other), let file = TextFile(data) else { return .unreadable }
-        let diff = LineDiff.text(from: text, to: file.text)
-        return diff.isEmpty ? .equal : .diff(diff)
     }
 }

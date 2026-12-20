@@ -182,6 +182,15 @@ The diagram lies over its code block and fits into the block's frame (`architect
 - **Errors** show git's own message in a sheet, with `Open in Terminal`. Nothing is retried by itself.
 - **A plain folder** has no git controls.
 
+### 9.1 Changes and history of a file
+
+- **Changes** (± in the toolbar, ⌥⌘D) lays a page over the editor: the document with everything since the last commit. A new passage has a green tint, a removed one is red and struck through, a changed one is amber, with the old and the new words in it. A sign beside the passage repeats the colour.
+- **Parts without a change are closed** to one line with the last heading in them. A click opens the part.
+- **On top**: how many passages are new, changed and gone, `↑` `↓` to the next change, `Done` (Esc). On the right, a narrow bar shows all changes of the document. A click goes there.
+- **Edit Here** on a passage goes back to the editor at this place.
+- The page stays on when the user opens a different file.
+- **History** is a tab of the inspector (⌥⌘Y): the commits of the file by day, with author, time and lines. A click shows what the commit changed, on the same page. *Current Changes* stands on top.
+
 ## 10. Files
 
 - **New File** (⌘N): a small sheet asks for the name, and `.md` is added if it is missing. Folders in front of the name (`folder/name`) are made with the file. Then the empty document opens with the caret in it.
@@ -210,9 +219,12 @@ The diagram lies over its code block and fits into the block's frame (`architect
 | ⌥⌘X | Pull |
 | ⌥⌘P | Push |
 | ⇧⌘R | Reveal in Finder |
+| ⌥⌘D | Changes since the last commit |
+| ⌥⌘↑ / ⌥⌘↓ | Previous / next change |
+| ⌥⌘Y | History of the file |
 | ⌃` | Toggle terminal panel |
 | ⌃⇧` | New terminal tab |
-| ⌘J | Ask Claude about the selection or document |
+| ⌘J | Rewrite the selection or the section with Claude |
 | ⌥⌘J | Toggle the Claude chat |
 | ⌥⌘W | Switch worktree |
 | ⌘B / ⌘I | Bold / italic |
@@ -226,7 +238,7 @@ One window, few panes:
 
 - **General**: appearance; open documents in *Live Preview* or *Source*; open documents locked (off by default); *Markdown files open with* `Use Runa`, with the name of the app that opens them now; terminal app.
 - **Text**: font, size, code font, reading column width.
-- **Claude**: found CLI and login state, model, answer language, what an order may touch (shown, not editable in V1).
+- **Claude**: found CLI and login state, the model for the chat (Opus) and the one to rewrite text and for commit messages (Sonnet), answer language, what an order may touch (shown, not editable in V1).
 - **Worktrees**: where Runa keeps its own; the default for *Where Changes Go*; the list of Runa's worktrees with *Clean Up Now*.
 - **Terminal**: font, external terminal app, Option key as Meta.
 - **Updates** (in *General*): look for updates once a day. *Runa → Check for Updates…* looks at once.
@@ -265,7 +277,7 @@ Everything Claude wrote carries the AI accent; everything the user tells Claude 
 
 ### 15.1 Writing tools
 
-- Select text (or put the caret into a section) and press ⌘J, use the `✦ Claude` menu, or the context menu: *Rephrase*, *Shorter*, *Clearer*, *Fix Spelling and Grammar*, *Translate to German / English*, *Ask Claude…* (a one-line field for a free instruction).
+- Select text (or put the caret into a section) and press ⌘J, use *Rewrite with Claude…* in the ✦ menu or the context menu: *Rephrase*, *Shorter*, *Clearer*, *Fix Spelling and Grammar*, *Translate to German / English*, or a free instruction in a field.
 - **The proposal appears in a panel** at the bottom of the document: the original struck through quietly, the new text below it in the AI accent, streaming in. A small bar offers `Accept` (⌘⏎) · `Dismiss` (Esc) · `Try Again` · `Refine…`.
 - Nothing is in the file until `Accept`. Accepting is one undo step.
 - In a locked document the tools are off.
@@ -275,10 +287,10 @@ Everything Claude wrote carries the AI accent; everything the user tells Claude 
 - **In the inspector**, as a tab beside *Outline* (⌥⌘J, or a click on ✦ in the toolbar; its arrow has the writing tools and *Open in Claude Code*). The tabs are the family's `SectionTabBar`. On top: the repository and worktree it works in. Below: the conversation; at the bottom the field (user accent) with model and language as small menus.
 - **What it knows** is shown as chips above the field and can be removed: the open document, and the selection that the user adds with `+`.
 - **A question** is answered in the chat. File names and headings in the answer are links.
-- **Question or Order** is a switch below the field. Runa does not guess: a question cannot change a file.
+- **Ask or Change** is a switch below the field. Runa does not guess: with *Ask*, Claude cannot change a file. In the specs, a message with *Ask* is a question, and one with *Change* is an order.
 - **An order** makes Claude change files. Above the field, the place of the change is shown before sending (§14). While it runs: what Claude is doing in a line (*reading `architecture.md`*, *writing `specs/export.md`*), and `Stop`.
-- **When it is done**: a summary card in the chat lists the changed and new files; a click opens one. The file carries ✦ in the sidebar and a card above the document (`Show Changes`, `Accept`) until it is accepted or committed. A thin bar in the AI colours stands beside each changed line, in *Live* and in *Source*. The card offers `Review Changes` (the commit sheet, these files ticked), `Undo This Order` and, in a new worktree, `Discard Worktree`.
-- **Delete a chat** with the bin below the field, after a question. The copies for *Undo This Order* go with it.
+- **When it is done**: a summary card in the chat lists the changed and new files; a click opens one. The file carries ✦ in the sidebar and a card above the document (`Show Changes`, `Accept`) until it is accepted or committed. A thin bar in the AI colours stands beside each changed line, in *Live* and in *Source*. The card offers `Review Changes` (the commit sheet, these files ticked), `Undo This Change` and, in a new worktree, `Discard Worktree`.
+- **Delete a chat** with the bin below the field, after a question. The copies for *Undo This Change* go with it.
 - **Claude never commits.** The way on is the user's: review, commit, push.
 - **Usage**: the rings in the toolbar show what is left, as in Sylvra and Mina: the 5-hour window (outside), the week, and the week of Fable when Claude Code reports it. They have the AI colours, ember at 20 % or less, and red below 10 %. A click shows the numbers, the reset times and *Update*. The rings are there from the start (`architecture.md` §11.1).
 - **In the window of a single file** the chat is about this file only. An order shows *Changes only `file.md`* instead of a place.

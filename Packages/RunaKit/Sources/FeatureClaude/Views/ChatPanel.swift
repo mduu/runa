@@ -81,8 +81,8 @@ public struct ChatPanel<Place: View>: View {
                 "Ask Claude", systemImage: "sparkles",
                 description: Text(
                     isSingleFile
-                        ? "Ask about this file, or order a change to it."
-                        : "Ask about this repository, or order a change to its Markdown files."))
+                        ? "Ask about this file, or let Claude change it."
+                        : "Ask about this repository, or let Claude change its Markdown files."))
         } else {
             ScrollViewReader { proxy in
                 ScrollView {
@@ -164,14 +164,14 @@ public struct ChatPanel<Place: View>: View {
     private var controls: some View {
         HStack(spacing: 8) {
             Picker("Kind", selection: $draft.task) {
-                Text("Question").tag(AgentTask.question)
-                Text("Order").tag(AgentTask.order)
+                Text("Ask").tag(AgentTask.question)
+                Text("Change").tag(AgentTask.order)
             }
             .pickerStyle(.segmented).labelsHidden().fixedSize()
             .help(
                 isSingleFile
-                    ? "A question changes nothing. An order changes this file."
-                    : "A question changes nothing. An order changes Markdown files.")
+                    ? "Ask: Claude answers and changes nothing. Change: Claude edits this file."
+                    : "Ask: Claude answers and changes nothing. Change: Claude edits Markdown files.")
             Menu {
                 Picker("Model", selection: $modelName) {
                     ForEach(ClaudeModels.all, id: \.self) { Text(verbatim: $0.capitalized).tag($0) }
@@ -188,7 +188,7 @@ public struct ChatPanel<Place: View>: View {
                     .confirmationDialog("Delete this chat?", isPresented: $asksToDelete) {
                         Button("Delete Chat", role: .destructive) { model.clear(repository) }
                     } message: {
-                        Text("You cannot undo its orders after that. Your files stay as they are.")
+                        Text("You cannot undo its changes after that. Your files stay as they are.")
                     }
             }
             if isRunning {
@@ -212,5 +212,8 @@ public struct ChatPanel<Place: View>: View {
 /// The short names that the CLI knows. Each means the latest model of its kind.
 public enum ClaudeModels {
     public static let all = ["haiku", "sonnet", "opus", "fable"]
-    public static let standard = "sonnet"
+    /// For the chat: answers and changes to specs need care.
+    public static let standard = "opus"
+    /// For short texts: quick, and it uses less of the limits.
+    public static let writing = "sonnet"
 }

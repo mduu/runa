@@ -4,7 +4,7 @@ import RunaCore
 
 /// Status, commit, pull with rebase and push (specs/architecture.md §9). Nothing else.
 public struct GitService: RepositoryStatusProviding {
-    private let git: GitRunner
+    let git: GitRunner
 
     public init(git: GitRunner = GitRunner()) {
         self.git = git

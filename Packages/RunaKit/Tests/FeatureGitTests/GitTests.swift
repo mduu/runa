@@ -88,6 +88,69 @@ struct GitServiceTests {
         try await git.write(["commit", "-q", "-m", message], in: root)
     }
 
+    @Test func readsTheHistoryOfAFileAlsoFromBeforeARename() async throws {
+        let root = try await repository()
+        defer { try? FileManager.default.removeItem(at: root) }
+        try write("one\r\ntwo\r\n", "old [1].md", in: root)
+        try await commitAll("Start | with, signs", in: root)
+        try write("x\n", "other.md", in: root)
+        try await commitAll("Other file", in: root)
+        try await git.write(["mv", "old [1].md", "new.md"], in: root)
+        try await commitAll("Rename", in: root)
+        try write("one\r\n2\r\nthree\r\n", "new.md", in: root)
+        try await commitAll("Change", in: root)
+
+        let history = try await service.history(of: "new.md", in: root)
+        #expect(history.map(\.subject) == ["Change", "Rename", "Start | with, signs"])
+        #expect(history.map(\.added) == [2, 0, 2] && history.map(\.removed) == [1, 0, 0])
+        #expect(history.map(\.oldPath) == [nil, "old [1].md", nil])
+        #expect(history.map(\.path) == ["new.md", "new.md", "old [1].md"] && history[0].author == "Test")
+        #expect(await service.text(of: "new.md", at: history[0].hash, in: root) == "one\n2\nthree\n")
+        #expect(await service.text(of: "old [1].md", at: history[2].hash + "^", in: root).isEmpty)
+    }
+
+    @MainActor
+    @Test func showsTheVersionsOfACommitAndOfNow() async throws {
+        let root = try await repository()
+        defer { try? FileManager.default.removeItem(at: root) }
+        try FileManager.default.createDirectory(at: root.appending(path: "docs"), withIntermediateDirectories: true)
+        try write("1\n", "docs/a.md", in: root)
+        let document = DocumentID(root: root, path: "docs/a.md")
+        let model = HistoryModel()
+        model.open(document, isInRepository: true)
+        // Before the first commit, everything is new.
+        await model.show(.current)
+        #expect(model.versions == .init(before: "", after: nil))
+
+        try await commitAll("First", in: root)
+        try write("2\n", "docs/a.md", in: root)
+        try await commitAll("Second", in: root)
+        await model.refresh()
+        #expect(model.commits.map(\.subject) == ["Second", "First"] && model.versions?.before == "2\n")
+        await model.show(.commit(model.commits[0]))
+        #expect(model.versions == .init(before: "1\n", after: "2\n"))
+
+        // The window asks for both at the same time.
+        await model.show(nil)
+        async let list: Void = model.refresh()
+        async let changes: Void = model.show(.current)
+        _ = await (list, changes)
+        #expect(model.commits.count == 2 && model.versions == .init(before: "2\n", after: nil))
+        await model.show(.commit(model.commits[0]))
+
+        // A file in a folder of the repository, as in the window of a single file.
+        model.open(DocumentID(root: root.appending(path: "docs"), path: "a.md"), isInRepository: true)
+        #expect(model.selection == nil && model.commits.isEmpty)
+        await model.refresh()
+        await model.show(.current)
+        #expect(model.commits.count == 2 && model.versions?.before == "2\n")
+        await model.show(.commit(model.commits[1]))
+        #expect(model.versions == .init(before: "", after: "1\n"))
+
+        model.open(DocumentID(root: URL(fileURLWithPath: "/tmp"), path: "x.md"), isInRepository: false)
+        #expect(!model.isAvailable && model.selection == nil)
+    }
+
     @Test func commitsExactlyTheChosenFiles() async throws {
         let root = try await repository()
         defer { try? FileManager.default.removeItem(at: root) }

@@ -8,6 +8,7 @@ import SwiftUI
 struct SettingsView: View {
     let worktrees: WorktreesModel
     @AppStorage(AppSettings.claudeModel) private var claudeModel = ClaudeModels.standard
+    @AppStorage(AppSettings.writingModel) private var writingModel = ClaudeModels.writing
     @AppStorage(AppSettings.claudeLanguage) private var claudeLanguage = ""
     @AppStorage(AppSettings.appearance) private var appearance = AppearanceSetting.auto
     @AppStorage(AppSettings.openInSource) private var openInSource = false
@@ -74,18 +75,21 @@ struct SettingsView: View {
     }
 
     @ViewBuilder private var claude: some View {
-        Picker("Model", selection: $claudeModel) {
-            ForEach(ClaudeModels.all, id: \.self) { Text(verbatim: $0.capitalized).tag($0) }
-        }
+        Picker("Model for the chat", selection: $claudeModel) { models }
+        Picker("Model to rewrite text and for commit messages", selection: $writingModel) { models }
         Picker("Answers in", selection: $claudeLanguage) {
             Text("The language of the message").tag("")
             Text("English").tag("English")
             Text("German").tag("German")
         }
         Section {
-            Text("Runa uses your local Claude Code with its own login. An order can change Markdown files only.")
+            Text("Runa uses your local Claude Code with its own login. It can change Markdown files only.")
                 .foregroundStyle(.secondary)
         }
+    }
+
+    private var models: some View {
+        ForEach(ClaudeModels.all, id: \.self) { Text(verbatim: $0.capitalized).tag($0) }
     }
 
     private var worktreeList: some View {

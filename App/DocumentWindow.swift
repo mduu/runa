@@ -1,6 +1,7 @@
 import AppKit
 import FeatureClaude
 import FeatureEditor
+import FeatureGit
 import FeatureTerminal
 import Foundation
 import RunaCore
@@ -11,6 +12,9 @@ protocol DocumentWindow: AnyObject {
     var terminal: TerminalModel { get }
     var proposals: ProposalModel { get }
     var chat: ChatModel { get }
+    var history: HistoryModel { get }
+    /// The git state of the working copy, if Runa knows it. A new one means that the history can be old.
+    var gitChange: RepositoryStatus? { get }
     /// Where the terminal and Claude start.
     var currentRoot: URL? { get }
     var draft: ChatDraft { get set }
@@ -22,7 +26,7 @@ protocol DocumentWindow: AnyObject {
     func open(_ url: URL, heading: String?) async
 }
 
-enum InspectorTab: Hashable { case outline, claude }
+enum InspectorTab: Hashable { case outline, claude, history }
 
 /// Two versions of a file.
 struct Comparison: Identifiable {
@@ -35,8 +39,14 @@ struct Comparison: Identifiable {
 }
 
 extension DocumentWindow {
+    /// For the chat.
     var claudeModel: String {
         UserDefaults.standard.string(forKey: AppSettings.claudeModel) ?? ClaudeModels.standard
+    }
+
+    /// For a new version of a text, and for commit messages.
+    var writingModel: String {
+        UserDefaults.standard.string(forKey: AppSettings.writingModel) ?? ClaudeModels.writing
     }
 
     func showChat() {
@@ -74,7 +84,7 @@ extension DocumentWindow {
     func showChanges(of order: ChatMessage, path: String) {
         comparison = Comparison(
             path: path, text: Self.text(before: order, path: path, in: chat),
-            place: String(localized: "before the order"),
+            place: String(localized: "before the change by Claude"),
             other: order.root.appending(path: path), otherPlace: String(localized: "now"))
     }
 

@@ -21,7 +21,8 @@ Version 0.2 is an early version. There is no release on GitHub, so you must buil
 | Git: status, commit of selected files, pull with rebase, push | yes |
 | Terminal panel, start of Claude Code in a worktree | yes |
 | Default app for `.md`: a file outside your folders opens in a simple window, with Claude and a terminal | yes |
-| Writing tools, questions and orders to Claude in the app | yes |
+| Changes since the last commit, and the history of a file | yes |
+| Claude in the app: rewrite text, ask questions, change files | yes |
 | Creation and automatic removal of worktrees | yes |
 | Update from GitHub, after a click | yes |
 

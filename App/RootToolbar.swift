@@ -16,7 +16,7 @@ struct RootToolbar: ToolbarContent {
             Button("Forward", systemImage: "chevron.right") { model.goForward() }
                 .disabled(!model.canGoForward).help("Forward (⌃⌘→)")
         }
-        ToolbarItemGroup { DocumentModeControls(document: model.document) }
+        ToolbarItemGroup { DocumentModeControls(model: model) }
         ToolbarItemGroup { gitButtons }
         if let release = model.updates.pendingRelease, !model.updates.isCardPresented {
             ToolbarItem {
@@ -58,9 +58,11 @@ struct RootToolbar: ToolbarContent {
     }
 }
 
-/// Live or source, and the lock.
+/// Live or source, the changes, and the lock.
 struct DocumentModeControls: View {
-    let document: DocumentModel
+    let model: any DocumentWindow
+
+    private var document: DocumentModel { model.document }
 
     var body: some View {
         Picker("Mode", selection: Bindable(document).mode) {
@@ -69,6 +71,12 @@ struct DocumentModeControls: View {
         }
         .pickerStyle(.segmented)
         .help("Live preview or source (⌘/)")
+        Toggle(
+            "Changes", systemImage: "plus.forwardslash.minus",
+            isOn: Binding(get: { model.showsChanges }, set: { model.showsChanges = $0 })
+        )
+        .disabled(!model.history.isAvailable)
+        .help("Show the changes since the last commit (⌥⌘D)")
         Toggle(
             "Lock", systemImage: document.isLocked ? "lock.fill" : "lock.open",
             isOn: Bindable(document).isLocked
@@ -107,7 +115,7 @@ private struct ClaudeToolbarButton: View {
             }
             Menu {
                 if model.chat.isInstalled {
-                    Button("Ask Claude About the Text… (⌘J)") { model.askClaude() }.disabled(!canWrite)
+                    Button("Rewrite with Claude… (⌘J)") { model.askClaude() }.disabled(!canWrite)
                     Divider()
                 }
                 Button("Open in Claude Code") { openClaude(withDocument: false) }

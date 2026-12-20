@@ -1,4 +1,4 @@
-import Foundation
+import AppKit
 import Observation
 import Platform
 import RunaCore
@@ -61,6 +61,8 @@ public final class DocumentModel {
     @ObservationIgnored private var replaced: Replaced?
     @ObservationIgnored var scrollOffsets: [String: CGFloat] = [:]
     @ObservationIgnored let link = EditorLink()
+    /// The window that shows the document.
+    public var window: NSWindow? { link.window }
     @ObservationIgnored private let disk: DocumentDisk
     @ObservationIgnored private let autosaveDelay: Duration
 

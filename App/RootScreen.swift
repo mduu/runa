@@ -118,7 +118,11 @@ struct RootScreen: View {
                     appearance: EditorAppearance(fontSize: fontSize, columnWidth: columnWidth),
                     openLink: { model.openLink($0) },
                     askClaude: model.chat.isInstalled ? { model.askClaude() } : nil,
-                    blockOverlay: { DiagramOverlay(block: $0, renderer: model.diagrams) })
+                    blockOverlay: { DiagramOverlay(block: $0, renderer: model.diagrams) }
+                )
+                .modifier(
+                    ChangesOverlay(
+                        model: model, appearance: EditorAppearance(fontSize: fontSize, columnWidth: columnWidth)))
             }
             .modifier(ClaudeOverlays(model: model))
         } else if model.library.folders.isEmpty {

@@ -26,7 +26,7 @@ extension AppModel {
     }
 
     func commitDraft(for diff: String) async throws -> String {
-        try await CommitMessageWriter().message(for: diff, model: claudeModel)
+        try await CommitMessageWriter().message(for: diff, model: writingModel)
     }
 
     // MARK: Where an order goes

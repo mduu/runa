@@ -35,7 +35,7 @@ struct FileScreen: View {
         .navigationSubtitle((model.folder.path as NSString).abbreviatingWithTildeInPath)
         .navigationDocument(model.url)
         .toolbar {
-            ToolbarItemGroup { DocumentModeControls(document: model.document) }
+            ToolbarItemGroup { DocumentModeControls(model: model) }
             ToolbarItemGroup { PanelControls(model: model) }
         }
         .dropDestination(for: URL.self) { urls, _ in
@@ -67,7 +67,11 @@ struct FileScreen: View {
                     model: model.document, appearance: EditorAppearance(fontSize: fontSize, columnWidth: columnWidth),
                     openLink: { model.openLink($0) },
                     askClaude: model.chat.isInstalled ? { model.askClaude() } : nil,
-                    blockOverlay: { DiagramOverlay(block: $0, renderer: app.diagrams) })
+                    blockOverlay: { DiagramOverlay(block: $0, renderer: app.diagrams) }
+                )
+                .modifier(
+                    ChangesOverlay(
+                        model: model, appearance: EditorAppearance(fontSize: fontSize, columnWidth: columnWidth)))
             }
             .modifier(ProposalOverlay(model: model))
         } else {

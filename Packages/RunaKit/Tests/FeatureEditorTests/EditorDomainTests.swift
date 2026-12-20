@@ -113,11 +113,4 @@ struct LineDiffTests {
         #expect(changed("a\nb", "a").isEmpty && changed("a", "a").isEmpty)
         #expect(changed("", "x\n") == ["x\n"])
     }
-
-    @Test func showsChangesWithContext() {
-        let old = (1...10).map(String.init).joined(separator: "\n")
-        let new = old.replacingOccurrences(of: "5", with: "five")
-        #expect(LineDiff.text(from: old, to: new, context: 1) == "@@\n 4\n-5\n+five\n 6")
-        #expect(LineDiff.text(from: old, to: old).isEmpty)
-    }
 }

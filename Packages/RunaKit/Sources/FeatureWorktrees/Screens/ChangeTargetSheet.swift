@@ -4,7 +4,7 @@ extension ChangeTarget.Doubt {
     /// Why Runa asks, in one sentence.
     public func reason(document: String?, branch: String) -> String {
         switch self {
-        case .session: String(localized: "A terminal tab or an order runs on \(branch).")
+        case .session: String(localized: "A terminal tab or Claude works on \(branch).")
         case .concernedFiles:
             String(
                 localized:

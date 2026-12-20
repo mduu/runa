@@ -9,7 +9,7 @@ Runa is a native macOS app to **find, read, edit and commission the Markdown tha
 
 In agentic coding, Markdown is source: specs, architecture notes, `AGENTS.md`, skills, roadmaps. Agents write much of it, and they read all of it. The human's part is to read it carefully, judge it and correct it, many times a day and in several repositories. Runa is built for exactly that step: the right file in seconds, shown like the finished page, changed in place or by an order to Claude, in the right worktree, committed with a click. A terminal is at hand for everything else.
 
-Runa is **not a notes app** (no vault, no plugins, no graph), **not a Git client** (no history, no merging) and **not an IDE** (it shows Markdown, not code). It is the sibling of [Sylvra](https://github.com/mduu/sylvra) and [Mina](https://github.com/mduu/mina) and follows their conventions.
+Runa is **not a notes app** (no vault, no plugins, no graph), **not a Git client** (no merging, and history only for the open file) and **not an IDE** (it shows Markdown, not code). It is the sibling of [Sylvra](https://github.com/mduu/sylvra) and [Mina](https://github.com/mduu/mina) and follows their conventions.
 
 ## 2. Problem
 
@@ -97,6 +97,8 @@ The first goal is **one person's workflow**. Team features are not planned.
 
 ### 5.6 Git
 - **Status** per folder and file (§5.1), read with the user's own git.
+- **Changes of a file**: what is new, gone or different since the last commit, in the document as a page, down to the word.
+- **History of a file**: its commits, each with its changes in the same view. Runa only shows them.
 - **Commit…**: a sheet with the changed files, the changed Markdown files ticked, everything else listed but not ticked; the changes of the selected file; a message, which Claude can draft on a click. Runa commits exactly the ticked files.
 - **Pull**: `git pull --rebase`. If the working copy has other changes, Runa says so and offers to commit first or to pull with autostash; it never stashes silently. If the rebase stops on a conflict, Runa shows the state and offers *Abort Rebase* and *Open in Terminal*.
 - **Push**: to the upstream branch; a new branch of a worktree is published on the first push. Never forced.
@@ -155,7 +157,7 @@ Ideas beyond V1 are collected in [`backlog.md`](backlog.md). The larger directio
 ## 7. Non-goals
 
 - **No notes app**: no vault, wiki links, backlinks, graph, tags, daily notes, plugins or themes to install.
-- **No Git client**: no history, merging, stash, conflict resolution, staging of single lines, and no branch management beyond the branch a new worktree gets. Committing chosen files, pull with rebase, push, and showing, choosing, creating and removing worktrees are the whole scope.
+- **No Git client**: no history of the repository, no merging, stash, conflict resolution, staging of single lines, and no branch management beyond the branch a new worktree gets. Committing chosen files, pull with rebase, push, and showing, choosing, creating and removing worktrees are the whole scope.
 - **No IDE**: the tree shows Markdown, not code. Code is for the IDE and for the agent in the terminal.
 - **No WYSIWYG word processor**: no formatting toolbar (only the common shortcuts for bold and italic), no table editor in V1.
 - **No AI API of its own**: no API key, no model calls from Runa itself, no agents other than the user's local CLI.

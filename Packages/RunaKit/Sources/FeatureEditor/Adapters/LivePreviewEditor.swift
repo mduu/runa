@@ -83,7 +83,7 @@ struct LivePreviewEditor<BlockOverlay: View>: View {
             if action.localizedCaseInsensitiveContains("openLink") { menu.removeItem(item) }
         }
         if let askClaude {
-            menu.insertItem(ClosureMenuItem(title: String(localized: "Ask Claude…"), run: askClaude), at: 0)
+            menu.insertItem(ClosureMenuItem(title: String(localized: "Rewrite with Claude…"), run: askClaude), at: 0)
             menu.insertItem(.separator(), at: 1)
         }
         return menu

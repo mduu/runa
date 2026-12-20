@@ -47,6 +47,14 @@ struct RunaCommands: Commands {
                 "l", modifiers: [.option, .command]
             )
             .disabled(!hasDocument)
+            Toggle("Changes Since the Last Commit", isOn: showsChanges).keyboardShortcut(
+                "d", modifiers: [.option, .command]
+            )
+            .disabled(!window.history.isAvailable)
+            Button("History of the File") { window.showHistory() }.keyboardShortcut(
+                "y", modifiers: [.option, .command]
+            )
+            .disabled(!window.history.isAvailable)
             Button("Outline") { window.isInspectorPresented.toggle() }
                 .keyboardShortcut("0", modifiers: [.option, .command])
             Button("Terminal") { window.terminal.toggle() }.keyboardShortcut("`", modifiers: .control)
@@ -68,7 +76,7 @@ struct RunaCommands: Commands {
         }
         CommandMenu("Repository") { repositoryItems }
         CommandMenu("Claude") {
-            Button("Ask Claude About the Text…") { window.askClaude() }.keyboardShortcut("j")
+            Button("Rewrite with Claude…") { window.askClaude() }.keyboardShortcut("j")
                 .disabled(!model.chat.isInstalled || !hasDocument || window.document.isReadOnly)
             Button("Chat") { window.showChat() }.keyboardShortcut("j", modifiers: [.option, .command])
                 .disabled(!model.chat.isInstalled)
@@ -115,6 +123,10 @@ struct RunaCommands: Commands {
     /// Looks for the window at the time of the click, not when the menu was made.
     private var isLocked: Binding<Bool> {
         Binding(get: { window.document.isLocked }, set: { window.document.isLocked = $0 })
+    }
+
+    private var showsChanges: Binding<Bool> {
+        Binding(get: { window.showsChanges }, set: { window.showsChanges = $0 })
     }
 
     private var hasDocument: Bool { window.document.document != nil }
