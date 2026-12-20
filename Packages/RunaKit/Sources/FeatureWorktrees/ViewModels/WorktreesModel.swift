@@ -24,6 +24,8 @@ public final class WorktreesModel {
     public private(set) var records: [WorktreeRecord]
     /// Not used for a week, and a removal would lose something.
     public private(set) var offered: Set<String> = []
+    /// Nothing is lost without them: merged or empty. They wait for the user's answer.
+    public private(set) var finished: [WorktreeRecord] = []
     public private(set) var isWorking = false
     public var errorMessage: String?
 
@@ -37,7 +39,7 @@ public final class WorktreesModel {
     @ObservationIgnored private let store: JSONStore<[WorktreeRecord]>
     @ObservationIgnored private var lastCleanup: Date?
 
-    /// The automatic cleanup runs at most this often.
+    /// Runa looks for finished worktrees at most this often by itself.
     private static let cleanupInterval: TimeInterval = 5 * 60
 
     public init(
@@ -84,6 +86,7 @@ public final class WorktreesModel {
     public func markUsed(_ root: URL, now: Date = .now) {
         guard let index = records.firstIndex(where: { $0.path == root.path }) else { return }
         offered.remove(root.path)
+        finished.removeAll { $0.path == root.path }
         guard now.timeIntervalSince(records[index].lastUsed) > 60 else { return }
         records[index].lastUsed = now
         save()
@@ -184,53 +187,82 @@ public final class WorktreesModel {
 
     // MARK: Clean up
 
-    /// Removes Runa's finished worktrees (specs/architecture.md §10.4). The only git action without a click.
-    /// Returns the branches of the removed worktrees.
-    @discardableResult
-    public func cleanUp(isRequested: Bool = false, now: Date = .now) async -> [String] {
-        if !isRequested, let lastCleanup, now.timeIntervalSince(lastCleanup) < Self.cleanupInterval { return [] }
-        guard !isWorking else { return [] }
+    /// Looks for Runa's finished worktrees (specs/architecture.md §10.4). It removes nothing: the user decides.
+    /// - Parameters:
+    ///   - isRequested: look now, also if the last time was a moment ago.
+    ///   - includesKept: also the ones that the user wanted to keep.
+    public func findFinished(isRequested: Bool = false, includesKept: Bool = false, now: Date = .now) async {
+        if !isRequested, let lastCleanup, now.timeIntervalSince(lastCleanup) < Self.cleanupInterval { return }
+        guard !isWorking else { return }
         isWorking = true
         defer { isWorking = false }
         lastCleanup = now
-        var removed: [String] = []
-        for record in records {
-            // The repository can lie on a disk that is not connected now.
-            guard let trees = await lister.worktrees(of: record.repositoryURL) else { continue }
-            guard FileManager.default.fileExists(atPath: record.path) else {
-                forget(record)
-                continue
-            }
-            guard let worktree = trees.first(where: { $0.url.path == record.path }), !worktree.isLocked else {
-                continue
-            }
-            if await cleanUp(record, now: now) { removed.append(record.branch) }
+        var found: [WorktreeRecord] = []
+        for record in records where await isFinished(record, now: now) {
+            if includesKept || record.isKept != true { found.append(record) }
         }
-        if !removed.isEmpty { await afterChange() }
-        return removed
+        // The user can have opened one of them meanwhile.
+        finished = found.filter { record(for: $0.url) != nil && !isInUse($0.url) }
     }
 
-    private func cleanUp(_ record: WorktreeRecord, now: Date) async -> Bool {
-        let contents = await service.contents(of: record.url)
-        // After each wait the user can have opened the worktree: ask again, with the latest record.
-        switch decide(record, contents, now) {
-        case .keep: offered.remove(record.path)
-        case .offer: offered.insert(record.path)
-        case .remove:
-            offered.remove(record.path)
-            guard await !service.hasProcess(in: record.url), decide(record, contents, now) == .remove else {
-                return false
-            }
+    /// Removes worktrees that the user agreed to. Looks at each one again: what is not finished anymore stays.
+    public func removeFinished(_ agreed: [WorktreeRecord], now: Date = .now) async {
+        guard !isWorking else { return }
+        isWorking = true
+        defer { isWorking = false }
+        var stayed: [String] = []
+        for record in agreed {
             do {
+                guard await isFinished(record, now: now) else { throw WorktreeError.changedMeanwhile }
                 // Without `--force`: git checks once more for files that came meanwhile.
                 try await service.remove(record)
                 forget(record)
-                return true
             } catch {
                 RunaLog.logger("worktrees").error("Cleanup failed: \(error.localizedDescription, privacy: .private)")
+                stayed.append(record.branch)
             }
         }
-        return false
+        let answered = Set(agreed.map(\.path))
+        finished.removeAll { answered.contains($0.path) }
+        if !stayed.isEmpty {
+            errorMessage = String(
+                localized: "These worktrees are in use or have new changes, so they stay: \(stayed.formatted())")
+        }
+        await afterChange()
+    }
+
+    /// Runa does not ask for these again.
+    public func keep(_ kept: [WorktreeRecord]) {
+        let paths = Set(kept.map(\.path))
+        finished.removeAll { paths.contains($0.path) }
+        for index in records.indices where paths.contains(records[index].path) { records[index].isKept = true }
+        save()
+    }
+
+    private func isFinished(_ record: WorktreeRecord, now: Date) async -> Bool {
+        // The repository can lie on a disk that is not connected now.
+        guard let trees = await lister.worktrees(of: record.repositoryURL) else { return false }
+        guard FileManager.default.fileExists(atPath: record.path) else {
+            forget(record)
+            return false
+        }
+        guard let worktree = trees.first(where: { $0.url.path == record.path }), !worktree.isLocked else {
+            return false
+        }
+        let contents = await service.contents(of: record.url)
+        // After each wait the user can have opened the worktree: ask again, with the latest record.
+        switch decide(record, contents, now) {
+        case .keep:
+            offered.remove(record.path)
+            return false
+        case .offer:
+            offered.insert(record.path)
+            return false
+        case .finished:
+            offered.remove(record.path)
+            guard await !service.hasProcess(in: record.url) else { return false }
+            return decide(record, contents, now) == .finished
+        }
     }
 
     private func decide(_ record: WorktreeRecord, _ contents: WorktreeContents, _ now: Date) -> CleanupPolicy.Decision {
@@ -240,6 +272,7 @@ public final class WorktreesModel {
 
     private func forget(_ record: WorktreeRecord) {
         records.removeAll { $0.path == record.path }
+        finished.removeAll { $0.path == record.path }
         offered.remove(record.path)
         save()
     }

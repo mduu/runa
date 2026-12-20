@@ -117,7 +117,7 @@ struct RootScreen: View {
                 BreadcrumbBar(model: model, document: document)
                 Divider()
                 WorktreeBar(model: model)
-                TidiedBar(model: model)
+                FinishedWorktreesBar(model: model.worktrees)
                 if model.currentStatus?.operation != nil { operationBanner(document.root) }
                 ClaudeChangeBar(model: model, document: document)
                 DocumentScreen(

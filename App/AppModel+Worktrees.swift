@@ -49,7 +49,7 @@ extension AppModel {
         !sessions(in: root).isEmpty || chat.running?.root.path == root.path
     }
 
-    /// The automatic cleanup never touches a worktree for which this is true.
+    /// Runa never calls a worktree finished while this is true.
     private func isInUse(_ root: URL) -> Bool {
         git.running != nil
             || library.folders.contains { library.currentRoot(of: $0).path == root.path }
@@ -215,8 +215,8 @@ extension AppModel {
         }
     }
 
-    func tidyWorktrees(isRequested: Bool = false) {
-        Task { tidied += await worktrees.cleanUp(isRequested: isRequested) }
+    func findFinishedWorktrees(isRequested: Bool = false) {
+        Task { await worktrees.findFinished(isRequested: isRequested) }
     }
 }
 

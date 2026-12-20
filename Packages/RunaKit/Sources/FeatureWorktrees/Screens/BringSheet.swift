@@ -23,7 +23,7 @@ public struct BringSheet: View {
                 Spacer()
                 if plan.problem == nil {
                     Button("Cancel", role: .cancel) { dismiss() }.keyboardShortcut(.cancelAction)
-                    Button("Bring to \(plan.target.displayName)", action: bring)
+                    Button("Copy to \(plan.target.displayName)", action: bring)
                         .buttonStyle(.borderedProminent).keyboardShortcut(.defaultAction).disabled(isWorking)
                 } else {
                     Button("OK") { dismiss() }.keyboardShortcut(.defaultAction)

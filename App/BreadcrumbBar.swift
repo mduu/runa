@@ -82,7 +82,7 @@ struct BreadcrumbBar: View {
             Divider()
             Button("New Worktree…") { model.requestNewWorktree(in: folder) }
             if !worktree.isMain, let main = model.mainWorktree {
-                Button("Bring Changes to \(main.displayName)…") { model.requestBring() }
+                Button("Copy Changes to \(main.displayName)…") { model.requestBring() }
                 Button("Remove Worktree…") { model.requestRemoval(of: worktree, in: folder) }
             }
         } label: {
@@ -177,13 +177,14 @@ struct WorktreeBar: View {
                     Text("This is a separate copy (worktree). Its changes are not in **\(main.displayName)**.")
                 }
             } actions: {
-                Button("Back to \(main.displayName)", systemImage: "house") { model.backToMain() }
+                Button("Show \(main.displayName)", systemImage: "house") { model.backToMain() }
+                    .help("Go to \(main.displayName). Your changes stay in this worktree.")
                 if let pullRequest {
                     Button("Open a Pull Request", systemImage: "arrow.up.right") { openURL(pullRequest) }
                         .help(Text(verbatim: pullRequest.absoluteString))
                 } else if !isProtected {
-                    Button("Bring to \(main.displayName)…") { model.requestBring() }
-                        .help("Take the changes to \(main.displayName), without a commit")
+                    Button("Copy Changes to \(main.displayName)…") { model.requestBring() }
+                        .help("Puts the changes into \(main.displayName), without a commit. You see the files first.")
                 }
             }
             .task(id: PageKey(root: model.currentRoot, status: model.currentStatus, isProtected: isProtected)) {
@@ -215,20 +216,29 @@ struct WorktreeBar: View {
     }
 }
 
-/// Says which worktrees Runa tidied up, until the user closes it.
-struct TidiedBar: View {
-    let model: AppModel
+/// Asks before Runa removes its finished worktrees.
+struct FinishedWorktreesBar: View {
+    let model: WorktreesModel
 
     var body: some View {
-        if !model.tidied.isEmpty {
-            BannerView(
-                symbol: "checkmark.circle",
-                message:
-                    "Runa removed finished worktrees: \(model.tidied.formatted(.list(type: .and))). Nothing is lost."
-            ) {
-                Button("Close") { model.tidied = [] }
+        let finished = model.finished
+        if !finished.isEmpty {
+            BannerView(symbol: "checkmark.circle", message: message(finished.map(\.branch))) {
+                if model.isWorking { ProgressView().controlSize(.small) }
+                Button("Keep") { model.keep(finished) }.help("Runa does not ask again")
+                Button(finished.count == 1 ? "Remove Worktree" : "Remove Worktrees") {
+                    Task { await model.removeFinished(finished) }
+                }
+                .disabled(model.isWorking)
             }
         }
+    }
+
+    private func message(_ branches: [String]) -> LocalizedStringKey {
+        let names = branches.formatted(.list(type: .and))
+        return branches.count == 1
+            ? "This worktree is finished: \(names). Nothing is lost without it."
+            : "These worktrees are finished: \(names). Nothing is lost without them."
     }
 }
 

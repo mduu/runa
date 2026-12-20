@@ -1,6 +1,6 @@
 import Foundation
 
-/// A worktree that Runa made. Only these are ever cleaned up automatically.
+/// A worktree that Runa made. Runa offers only these for removal by itself.
 public struct WorktreeRecord: Codable, Identifiable, Hashable, Sendable {
     public let path: String
     /// The main working copy of the repository.
@@ -11,6 +11,8 @@ public struct WorktreeRecord: Codable, Identifiable, Hashable, Sendable {
     public var lastUsed: Date
     /// What the worktree was made for, in the user's words.
     public let purpose: String
+    /// The user wants to keep it. Runa does not ask again. `nil` in files of older versions.
+    public var isKept: Bool?
 
     public init(
         path: String, repository: String, branch: String, startCommit: String, created: Date, lastUsed: Date,

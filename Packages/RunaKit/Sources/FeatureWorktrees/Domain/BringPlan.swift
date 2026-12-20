@@ -1,7 +1,7 @@
 import Foundation
 import RunaCore
 
-/// What *Bring to main* would do: the changes of a worktree as uncommitted changes in the main working copy.
+/// What *Copy Changes to main* would do: the changes of a worktree as uncommitted changes in the main working copy.
 public struct BringPlan: Identifiable, Equatable, Sendable {
     public enum Problem: Equatable, Sendable {
         /// The main working copy has everything already, or there is no change.

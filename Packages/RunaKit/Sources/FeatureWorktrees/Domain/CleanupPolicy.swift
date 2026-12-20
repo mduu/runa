@@ -24,12 +24,13 @@ public struct WorktreeContents: Equatable, Sendable {
     var hasNoLooseFiles: Bool { changedFiles?.isEmpty == true && ignoredMarkdown?.isEmpty == true }
 }
 
-/// Decides what the automatic cleanup does with a worktree (specs/architecture.md §10.4). Pure, and tested as a table.
+/// Decides if a worktree is finished (specs/architecture.md §10.4). Pure, and tested as a table.
 public enum CleanupPolicy {
     public enum Decision: Equatable, Sendable {
         case keep
-        case remove
-        /// Nothing happens by itself. The sidebar marks the worktree.
+        /// Nothing is lost without it. Runa asks if it can remove the worktree.
+        case finished
+        /// Unused for a long time, but a removal would lose something. The sidebar marks the worktree.
         case offer
     }
 
@@ -47,8 +48,8 @@ public enum CleanupPolicy {
         // On another branch, or without one, it is not the worktree that Runa made anymore.
         guard contents.hasNoLooseFiles, contents.branch == record.branch else { return fallback }
         let isEmpty = contents.head == record.startCommit && contents.ownCommits?.isEmpty == true
-        if isEmpty { return unused > emptyAge ? .remove : .keep }
+        if isEmpty { return unused > emptyAge ? .finished : .keep }
         let isDone = contents.isMerged || contents.isUpstreamGone
-        return isDone && contents.unpushedCommits == 0 ? .remove : fallback
+        return isDone && contents.unpushedCommits == 0 ? .finished : fallback
     }
 }

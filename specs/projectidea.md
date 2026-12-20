@@ -45,7 +45,7 @@ The first goal is **one person's workflow**. Team features are not planned.
 4. **Leave no trace.** Runa writes nothing into a repository except the Markdown the user edits or creates. Its own data lives in its own folder.
 5. **Safe next to a working agent.** A change on disk shows at once. Text is never lost, neither the user's nor the agent's.
 6. **Native, with the editor in the app's own process.** Swift, SwiftUI, AppKit for the text. No web view in the editing path, no Electron, no Tauri. Other processes only for git, for drawing diagrams, for Claude Code and for the terminal's shell.
-7. **Just enough git.** Status, commit, pull with rebase, push, and worktrees. Each on a click, never automatic; the one exception is tidying up worktrees Runa made itself.
+7. **Just enough git.** Status, commit, pull with rebase, push, and worktrees. Each on a click, never automatic.
 8. **Few concepts, explorable.** Folders, files, a document. Every action is visible as a control or a menu item.
 9. **Local.** No backend, no account, no telemetry.
 10. **Claude through your own CLI.** Runa drives the locally installed Claude Code with the user's login and subscription. No API key, no credentials in Runa.
@@ -124,7 +124,7 @@ The first goal is **one person's workflow**. Team features are not planned.
   - An order in the **main working copy** goes to a **new worktree** with a branch of its own when the current branch is the default branch, or when another agent session or uncommitted work of others is in the way. It works **directly on the current branch** when that is a feature branch the user is on anyway, or when the order only touches the open document.
   - **When the signals disagree, Runa asks**, once, with the two choices and its reason. The answer can be kept per repository: *Ask*, *Always a worktree*, *Always here*.
 - **New worktrees** are created outside the repository, in Runa's own folder, from the tip of the current branch, with a short readable branch name.
-- **They clean up after themselves.** A worktree Runa made is removed when its branch is merged, or when it has no changes and no commits of its own. Runa never removes a worktree with uncommitted files or commits that are on no remote, and never one it did not make; those it only offers to remove, with what would be lost.
+- **They do not pile up.** When the branch of a worktree that Runa made is merged, or the worktree has no changes and no commits of its own, Runa asks if it can remove it. Runa never offers this for a worktree with uncommitted files or commits that are on no remote, and never for one it did not make.
 - **From a worktree to the main line**: commit, push, then the pull request on GitHub (Runa offers the link). Runa does not merge.
 
 ### 5.10 Claude

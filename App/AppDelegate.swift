@@ -47,7 +47,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
             await model.checkAllDisks()
             guard model.isLibraryStarted else { return }
             await model.library.refreshAll()
-            model.tidyWorktrees()
+            model.findFinishedWorktrees()
         }
     }
 

@@ -94,9 +94,10 @@ struct SettingsView: View {
 
     private var worktreeList: some View {
         Section("Made by Runa") {
-            WorktreeRecordsView(records: worktrees.records, isWorking: worktrees.isWorking) {
-                Task { await worktrees.cleanUp(isRequested: true) }
-            }
+            WorktreeRecordsView(
+                records: worktrees.records, finished: worktrees.finished, isWorking: worktrees.isWorking,
+                look: { Task { await worktrees.findFinished(isRequested: true, includesKept: true) } },
+                remove: { Task { await worktrees.removeFinished(worktrees.finished) } })
         }
     }
 

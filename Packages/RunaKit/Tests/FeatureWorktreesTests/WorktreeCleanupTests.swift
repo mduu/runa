@@ -29,8 +29,8 @@ struct CleanupPolicyTests {
     }
 
     @Test func aMergedOrDeletedBranchGoes() {
-        #expect(decide { $0.isMerged = true } == .remove)
-        #expect(decide { $0.isUpstreamGone = true } == .remove)
+        #expect(decide { $0.isMerged = true } == .finished)
+        #expect(decide { $0.isUpstreamGone = true } == .finished)
     }
 
     @Test func anEmptyOneGoesAfterADay() {
@@ -41,7 +41,7 @@ struct CleanupPolicyTests {
             $0.unpushedCommits = 3
         }
         #expect(decide(unused: 2 * hour, empty) == .keep)
-        #expect(decide(unused: 2 * day, empty) == .remove)
+        #expect(decide(unused: 2 * day, empty) == .finished)
     }
 
     @Test func nothingInUseOrJustUsedGoes() {
@@ -73,6 +73,11 @@ struct WorktreesModelTests {
     {
         let record = await model.create(for: purpose, from: fixture.clone, repository: fixture.clone)
         return try #require(record, "\(model.errorMessage ?? "")")
+    }
+
+    private func finished(_ model: WorktreesModel, _ now: Date) async -> [String] {
+        await model.findFinished(isRequested: true, now: now)
+        return model.finished.map(\.branch)
     }
 
     @Test func createsOutsideTheRepositoryAndRemembers() async throws {
@@ -109,18 +114,50 @@ struct WorktreesModelTests {
 
         // Merged, but not pushed: the commits are on no remote.
         var now = Date.now.addingTimeInterval(2 * hour)
-        #expect(await model.cleanUp(isRequested: true, now: now).isEmpty)
+        #expect(await finished(model, now).isEmpty)
         try await fixture.git.write(["push", "-q"], in: fixture.clone)
-        #expect(await model.cleanUp(isRequested: true, now: now) == [merged.branch])
-        #expect(!fixture.exists(merged) && fixture.exists(empty))
+        #expect(await finished(model, now) == [merged.branch])
+        // Looking removes nothing.
+        #expect(fixture.exists(merged))
+        await model.removeFinished(model.finished, now: now)
+        #expect(!fixture.exists(merged) && fixture.exists(empty) && model.finished.isEmpty)
 
         now = .now.addingTimeInterval(8 * day)
-        #expect(await model.cleanUp(isRequested: true, now: now) == [empty.branch])
+        #expect(await finished(model, now) == [empty.branch])
+        await model.removeFinished(model.finished, now: now)
+        #expect(model.errorMessage == nil && !fixture.exists(empty))
         #expect([unmerged, changed, ignored].allSatisfy(fixture.exists))
         #expect(model.offered == Set([unmerged, changed, ignored].map(\.path)))
         let branches = try await fixture.git.read(["branch", "--format=%(refname:short)"], in: fixture.clone)
         #expect(!branches.contains("empty") && !branches.contains("runa/merged"))
         #expect(branches.contains(unmerged.branch))
+    }
+
+    @Test func asksOnceAndLooksAgainBeforeItRemoves() async throws {
+        let fixture = try await WorktreeFixture()
+        let model = fixture.model()
+        let kept = try await make("Kept", model, fixture)
+        let changed = try await make("Changed", model, fixture)
+        let now = Date.now.addingTimeInterval(2 * day)
+        #expect(await Set(finished(model, now)) == [kept.branch, changed.branch])
+        model.keep(model.finished.filter { $0.path == kept.path })
+        #expect(await finished(model, now) == [changed.branch])
+        // Also after the next start, but not when the user looks for them.
+        #expect(await finished(fixture.model(), now) == [changed.branch])
+        await model.findFinished(isRequested: true, includesKept: true, now: now)
+        #expect(model.finished.count == 2)
+
+        // A file that came after the question.
+        let agreed = model.finished
+        try fixture.write("new\n", "new.md", in: changed.url)
+        await model.removeFinished(agreed, now: now)
+        #expect(!fixture.exists(kept) && fixture.exists(changed) && model.errorMessage != nil)
+
+        // Opening a worktree takes back the question.
+        try FileManager.default.removeItem(at: changed.url.appending(path: "new.md"))
+        #expect(await finished(model, now) == [changed.branch])
+        model.markUsed(changed.url, now: now)
+        #expect(model.finished.isEmpty)
     }
 
     @Test func keepsAWorktreeThatAProcessOrTheUserIsIn() async throws {
@@ -133,16 +170,16 @@ struct WorktreesModelTests {
         process.currentDirectoryURL = record.url
         try process.run()
         let now = Date.now.addingTimeInterval(2 * day)
-        #expect(await model.cleanUp(isRequested: true, now: now).isEmpty)
+        #expect(await finished(model, now).isEmpty)
         process.terminate()
         process.waitUntilExit()
         model.isInUse = { $0.path == record.path }
-        #expect(await model.cleanUp(isRequested: true, now: now).isEmpty)
+        #expect(await finished(model, now).isEmpty)
         try await fixture.git.write(["worktree", "lock", record.path], in: fixture.clone)
         model.isInUse = { _ in false }
-        #expect(await model.cleanUp(isRequested: true, now: now).isEmpty)
+        #expect(await finished(model, now).isEmpty)
         try await fixture.git.write(["worktree", "unlock", record.path], in: fixture.clone)
-        #expect(await model.cleanUp(isRequested: true, now: now) == [record.branch])
+        #expect(await finished(model, now) == [record.branch])
     }
 
     @Test func neverTouchesAForeignWorktreeByItself() async throws {
@@ -150,7 +187,7 @@ struct WorktreesModelTests {
         let model = fixture.model()
         let folder = fixture.base.canonical.appending(path: "foreign", directoryHint: .isDirectory)
         try await fixture.git.write(["worktree", "add", "-q", "-b", "theirs", folder.path], in: fixture.clone)
-        #expect(await model.cleanUp(isRequested: true, now: .now.addingTimeInterval(30 * day)).isEmpty)
+        #expect(await finished(model, .now.addingTimeInterval(30 * day)).isEmpty)
 
         let listed = await GitWorktreeLister().worktrees(of: fixture.clone) ?? []
         let worktree = try #require(listed.first { $0.branch == "theirs" })

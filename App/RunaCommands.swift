@@ -99,9 +99,9 @@ struct RunaCommands: Commands {
         Button("New Worktree…") { model.requestNewWorktree() }.disabled(!hasPlace)
         Button("Switch Worktree…") { model.isWorktreePickerPresented.toggle() }
             .keyboardShortcut("w", modifiers: [.option, .command]).disabled(!hasPlace)
-        Button("Back to the Main Working Copy") { model.backToMain() }.disabled(
+        Button("Show the Main Working Copy") { model.backToMain() }.disabled(
             file != nil || model.mainWorktree == nil)
-        Button("Bring Changes to the Main Working Copy…") { model.requestBring() }
+        Button("Copy Changes to the Main Working Copy…") { model.requestBring() }
             .disabled(file != nil || model.mainWorktree == nil)
         Button("Remove Worktree…") {
             if let place = model.currentPlace { model.requestRemoval(of: place.worktree, in: place.folder) }

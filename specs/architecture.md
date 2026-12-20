@@ -299,9 +299,9 @@ One pure function, `ChangeTargetPolicy.decide`, tested as a table. Inputs: the o
 
 ### 10.4 Cleaning up
 
-`WorktreeCleaner` runs at launch, when the app becomes active (at most every few minutes) and after pull and push. It is the **one exception** to "git only on a click", and it only ever touches worktrees from the registry.
+`WorktreesModel.findFinished` looks for finished worktrees at launch, when the app becomes active (at most every few minutes) and after commit, pull and push. It only looks at worktrees from the registry, and it **removes nothing**. The user answers: *Remove* or *Keep*. Before a removal, Runa looks at each worktree again, and one that is not finished anymore stays. After *Keep*, Runa does not ask for this worktree again.
 
-A worktree of Runa's is removed when it is **clean**, was not used for an hour, and one of these holds:
+A worktree of Runa's is finished when it is **clean**, was not used for an hour, and one of these holds:
 
 - it has commits of its own, all of them are on a remote, and its branch is merged into the default branch (ancestor of it as known locally);
 - its upstream branch is gone on the remote (as of the last fetch) and all its commits are on a remote;
@@ -309,15 +309,15 @@ A worktree of Runa's is removed when it is **clean**, was not used for an hour, 
 
 **Clean** means: no uncommitted file, no new file, and no Markdown that git ignores (`CLAUDE.local.md`). Git removes ignored files with the worktree without a word. Markdown in the folders of tools (`node_modules`, `.build` …) does not count. Other ignored files, such as build output, go with the worktree.
 
-Never removed automatically: a worktree with uncommitted files or with commits that are on no remote; one that is locked or on another branch than Runa gave it; the current one; one in which a terminal tab, an order or another process of the user runs (`lsof`); one with an open document. If Runa cannot find something out, the worktree stays. Such a worktree is offered for removal after a week unused, listing what would be lost.
+Never called finished: a worktree with uncommitted files or with commits that are on no remote; one that is locked or on another branch than Runa gave it; the current one; one in which a terminal tab, an order or another process of the user runs (`lsof`); one with an open document. If Runa cannot find something out, the worktree stays. Such a worktree is offered for removal after a week unused, listing what would be lost.
 
 Removal is `git worktree remove <path>` (never `--force` without the user's explicit yes), then `git branch -d` for its branch (the safe delete: git refuses if unmerged). There is no `git worktree prune`: it would also drop the entries of the user's worktrees on a disk that is not connected. Only paths inside Runa's folder are ever deleted by Runa.
 
-**Foreign worktrees** (made by the user, Claude Code, Sylvra, Mina) are never removed automatically. *Remove Worktree…* on a click runs `git worktree remove` without `--force` and shows git's message if it refuses.
+**Foreign worktrees** (made by the user, Claude Code, Sylvra, Mina) are never offered. *Remove Worktree…* on a click runs `git worktree remove` without `--force` and shows git's message if it refuses.
 
 ### 10.5 Bringing changes to the main working copy
 
-*Bring to main* puts everything that is different in a worktree (its commits, its open changes and its new files) into the main working copy, as changes that are not committed. The worktree stays as it is. It is not a merge: no commit, no change of a branch, nothing staged.
+*Copy Changes to main* puts everything that is different in a worktree (its commits, its open changes and its new files) into the main working copy, as changes that are not committed. The worktree stays as it is. It is not a merge: no commit, no change of a branch, nothing staged.
 
 - **First a plan, then a click.** The sheet lists the files. If anything changes while it is open, Runa does nothing and says so.
 - A file that the main working copy did not change since the common commit comes over byte by byte. For a file that is different in both places, git puts the changes together (`git apply`).

@@ -39,8 +39,6 @@ final class AppModel: DocumentWindow {
     var bringPlan: BringPlan?
     /// Where changes of a worktree arrived a moment ago.
     var arrival: Arrival?
-    /// Branches of the worktrees that Runa removed, until the user closes the message.
-    var tidied: [String] = []
     var comparison: Comparison?
     var draft = ChatDraft()
     var orderChoice: ChangeTarget?
@@ -119,7 +117,7 @@ final class AppModel: DocumentWindow {
             if self?.arrival?.root == root { self?.arrival = nil }
             await self?.document.checkDisk()
             await self?.library.refresh(root: root)
-            self?.tidyWorktrees(isRequested: true)
+            self?.findFinishedWorktrees(isRequested: true)
         }
         terminal.openFile = { [weak self] in self?.openFromTerminal($0) }
         updates.saveAll = { [weak self] in
@@ -154,7 +152,7 @@ final class AppModel: DocumentWindow {
         if libraryStart == nil {
             libraryStart = Task {
                 await library.refreshAll()
-                tidyWorktrees()
+                findFinishedWorktrees()
             }
         }
         await libraryStart?.value
