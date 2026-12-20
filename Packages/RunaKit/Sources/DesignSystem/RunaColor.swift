@@ -1,0 +1,71 @@
+import AppKit
+import SwiftUI
+
+/// Colour tokens (specs/ux.md §3.1): fjord and ember. Feature code never uses hard-coded colours.
+public enum RunaColor {
+    /// Key actions, active states, links in documents.
+    public static let brandPrimary = Color(nsColor: RunaNSColor.brandPrimary)
+    /// Hover backgrounds, empty states, banners.
+    public static let brandTint = Color(nsColor: RunaNSColor.brandTint)
+    /// The one thing that needs attention.
+    public static let accentEmber = Color(nsColor: RunaNSColor.accentEmber)
+
+    public static let gitModified = dynamic(light: 0x8A5A00, dark: 0xE0B35A)
+    public static let gitAdded = dynamic(light: 0x2F7A4B, dark: 0x7CC796)
+    public static let gitDeleted = dynamic(light: 0xA8403A, dark: 0xE58B85)
+
+    public static let diffAdded = dynamic(light: 0xE3F3E7, dark: 0x17301F)
+    public static let diffRemoved = dynamic(light: 0xF9E6E4, dark: 0x3A1D1B)
+
+    public static let terminalBackground = dynamic(light: 0x0C2327, dark: 0x07171A)
+    public static let terminalForeground = dynamic(light: 0xE2F1F2, dark: 0xD5E6E8)
+    public static let terminalSelection = dynamic(light: 0x1B4F57, dark: 0x1B4F57)
+
+    private static func dynamic(light: UInt32, dark: UInt32) -> Color {
+        Color(nsColor: RunaNSColor.dynamic(light: light, dark: dark))
+    }
+}
+
+/// The same tokens for AppKit text.
+public enum RunaNSColor {
+    public static let brandPrimary = dynamic(light: 0x1E6E78, dark: 0x7CCAD1)
+    public static let brandTint = dynamic(light: 0xE2F1F2, dark: 0x12343A)
+    public static let accentEmber = dynamic(light: 0xA8500E, dark: 0xF2B36B)
+    public static let codeBackgroundLight = NSColor(hex: 0xF1F5F5)
+    public static let codeBackgroundDark = NSColor(hex: 0x1B2426)
+    public static let findMatch = dynamic(light: 0xBFE3E6, dark: 0x1B4F57)
+    public static let findCurrentMatch = dynamic(light: 0xF2B36B, dark: 0xA8500E)
+
+    static func dynamic(light: UInt32, dark: UInt32) -> NSColor {
+        NSColor(name: nil) { appearance in
+            NSColor(hex: appearance.bestMatch(from: [.darkAqua, .aqua]) == .darkAqua ? dark : light)
+        }
+    }
+}
+
+extension NSColor {
+    convenience init(hex: UInt32) {
+        self.init(
+            srgbRed: CGFloat((hex >> 16) & 0xFF) / 255, green: CGFloat((hex >> 8) & 0xFF) / 255,
+            blue: CGFloat(hex & 0xFF) / 255, alpha: 1)
+    }
+}
+
+/// The 16 ANSI colours of the terminal, readable on its dark background.
+public enum TerminalPalette {
+    public struct Components: Equatable, Sendable {
+        public let red: UInt16
+        public let green: UInt16
+        public let blue: UInt16
+    }
+
+    public static let ansi: [UInt32] = [
+        0x1F_3A40, 0xF2_8B82, 0x7F_D6A0, 0xF2_C97A, 0x7F_B8F0, 0xC9_A6F2, 0x7C_CAD1, 0xD5_E6E8,
+        0x7D_9AA0, 0xFF_A8A0, 0xA3_E9BD, 0xFF_DDA0, 0xA8_D0FF, 0xDD_C4FF, 0xA5_E6EC, 0xFF_FFFF,
+    ]
+
+    /// The channels of a colour in 0…255.
+    public static func components(_ color: UInt32) -> Components {
+        Components(red: UInt16((color >> 16) & 0xFF), green: UInt16((color >> 8) & 0xFF), blue: UInt16(color & 0xFF))
+    }
+}

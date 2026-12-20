@@ -1,0 +1,104 @@
+import DesignSystem
+import RunaCore
+import SwiftUI
+
+/// The open document with its banners (container). `blockOverlay` draws over a code block, for example a diagram.
+public struct DocumentScreen<BlockOverlay: View>: View {
+    @Bindable private var model: DocumentModel
+    private let appearance: EditorAppearance
+    private let openLink: (String) -> Void
+    private let blockOverlay: (CodeBlock) -> BlockOverlay
+    @State private var showsChanges = false
+
+    public init(
+        model: DocumentModel, appearance: EditorAppearance, openLink: @escaping (String) -> Void,
+        @ViewBuilder blockOverlay: @escaping (CodeBlock) -> BlockOverlay
+    ) {
+        self.model = model
+        self.appearance = appearance
+        self.openLink = openLink
+        self.blockOverlay = blockOverlay
+    }
+
+    public var body: some View {
+        VStack(spacing: 0) {
+            banner
+            if let document = model.document {
+                if model.isFindPresented, model.mode == .live {
+                    FindBar(isEditable: !model.isReadOnly) { model.isFindPresented = false }
+                }
+                editor(document).id(document)
+            }
+        }
+        .background(Color(nsColor: .textBackgroundColor))
+        .sheet(isPresented: $showsChanges) { changes }
+    }
+
+    @ViewBuilder private func editor(_ document: DocumentID) -> some View {
+        switch model.mode {
+        case .live:
+            LivePreviewEditor(
+                document: document, text: model.text, isEditable: !model.isReadOnly, appearance: appearance,
+                scrollRequest: model.scrollRequest, initialOffset: model.scrollOffsets[document.url.path],
+                edit: { model.edit($0, of: document) },
+                persistOffset: { model.scrollOffsets[document.url.path] = $0 }, openLink: openLink,
+                blockOverlay: blockOverlay)
+        case .source:
+            SourceEditor(
+                text: model.text, isEditable: !model.isReadOnly, appearance: appearance,
+                scrollRequest: model.scrollRequest, isFindPresented: model.isFindPresented,
+                edit: { model.edit($0, of: document) })
+        }
+    }
+
+    @ViewBuilder private var banner: some View {
+        switch model.banner {
+        case .changedOnDisk:
+            BannerView(
+                symbol: "exclamationmark.triangle", message: "The file changed on disk while you edited it."
+            ) {
+                Button("Show Changes") { showsChanges = true }
+                Button("Keep Mine") { Task { await model.keepMine() } }
+                Button("Take Theirs") { Task { await model.takeTheirs() } }
+            }
+        case .deletedOnDisk:
+            BannerView(symbol: "trash", message: "The file is not on disk anymore.") {
+                Button("Save Again") { Task { await model.saveAgain() } }
+                Button("Close") { model.discard() }
+            }
+        case .notUTF8:
+            BannerView(symbol: "lock", message: "The file is not UTF-8. Runa opened it read-only.") {}
+        case .tookTheirs:
+            BannerView(symbol: "arrow.uturn.backward", message: "You see the version from disk.") {
+                Button("Restore My Text") { model.restoreMine() }
+                Button("Dismiss") { model.dismissBanner() }
+            }
+        case .saveFailed(let message):
+            BannerView(symbol: "exclamationmark.triangle", message: "Runa could not save the file. \(message)") {
+                Button("Try Again") { Task { await model.save() } }
+            }
+        case nil: EmptyView()
+        }
+    }
+
+    private var changes: some View {
+        VStack(spacing: 0) {
+            HStack {
+                Text("− on disk, + your text").foregroundStyle(.secondary)
+                Spacer()
+                Button("Done") { showsChanges = false }.keyboardShortcut(.defaultAction)
+            }
+            .padding(12)
+            Divider()
+            DiffTextView(diff: LineDiff.text(from: model.textOnDisk, to: model.text))
+        }
+        .frame(minWidth: 680, minHeight: 440)
+    }
+}
+
+/// Formatting commands for the live preview.
+@MainActor
+public enum EditorCommands {
+    public static func bold() { EditorServices.post(EditorServices.bus.applyBoldRequest) }
+    public static func italic() { EditorServices.post(EditorServices.bus.applyItalicRequest) }
+}

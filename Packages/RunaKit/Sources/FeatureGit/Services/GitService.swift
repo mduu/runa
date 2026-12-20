@@ -1,0 +1,76 @@
+import Foundation
+import Platform
+import RunaCore
+
+/// Status, commit, pull with rebase and push (specs/architecture.md §9). Nothing else.
+public struct GitService: RepositoryStatusProviding {
+    private let git: GitRunner
+
+    public init(git: GitRunner = GitRunner()) {
+        self.git = git
+    }
+
+    public func status(of root: URL) async throws -> RepositoryStatus {
+        async let output = git.read(
+            ["status", "--porcelain=v2", "--branch", "--untracked-files=all", "-z"], in: root)
+        async let operation = operation(in: root)
+        var status = StatusParser.parse(try await output)
+        status.operation = await operation
+        return status
+    }
+
+    private func operation(in root: URL) async -> RepositoryStatus.Operation? {
+        let names = ["rebase-merge", "rebase-apply", "MERGE_HEAD"]
+        guard
+            let output = try? await git.read(
+                ["rev-parse"] + names.flatMap { ["--git-path", $0] }, in: root)
+        else { return nil }
+        let found = output.split(separator: "\n").map(String.init).filter {
+            // Absolute in a linked worktree, relative to the working copy in the main one.
+            FileManager.default.fileExists(atPath: $0.hasPrefix("/") ? $0 : root.appending(path: $0).path)
+        }
+        if found.contains(where: { $0.contains("rebase-") }) { return .rebase }
+        return found.isEmpty ? nil : .merge
+    }
+
+    /// The change as a unified diff. A new file shows as added.
+    public func diff(of change: GitFileChange, in root: URL) async throws -> String {
+        if change.state == .untracked {
+            let url = root.appending(path: change.path)
+            let data = try await Task.detached { try Data(contentsOf: url) }.value
+            guard let text = String(data: data, encoding: .utf8) else {
+                return String(localized: "Binary file")
+            }
+            return text.split(separator: "\n", omittingEmptySubsequences: false).map { "+" + $0 }
+                .joined(separator: "\n")
+        }
+        let paths = [change.originalPath, change.path].compactMap(\.self)
+        return try await git.read(["--literal-pathspecs", "diff", "HEAD", "--"] + paths, in: root)
+    }
+
+    /// Commits exactly these files. Everything else stays as it is, also what is staged.
+    public func commit(_ changes: [GitFileChange], message: String, in root: URL) async throws {
+        guard !changes.isEmpty else { return }
+        let new = changes.filter { $0.state == .untracked }.map(\.path)
+        if !new.isEmpty { try await git.write(["--literal-pathspecs", "add", "--"] + new, in: root) }
+        let paths = changes.flatMap { [$0.originalPath, $0.path].compactMap(\.self) }
+        try await git.write(["--literal-pathspecs", "commit", "-m", message, "--"] + paths, in: root)
+    }
+
+    public func pull(autostash: Bool, in root: URL) async throws {
+        try await git.write(["pull", "--rebase"] + (autostash ? ["--autostash"] : ["--no-autostash"]), in: root)
+    }
+
+    /// Pushes the branch. The first push of a branch sets its upstream. Never forced.
+    public func push(_ status: RepositoryStatus, in root: URL) async throws {
+        if status.upstream == nil, let branch = status.branch {
+            try await git.write(["push", "-u", "origin", "--", branch], in: root)
+        } else {
+            try await git.write(["push"], in: root)
+        }
+    }
+
+    public func abortRebase(in root: URL) async throws {
+        try await git.write(["rebase", "--abort"], in: root)
+    }
+}

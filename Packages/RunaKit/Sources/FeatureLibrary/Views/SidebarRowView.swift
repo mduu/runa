@@ -1,0 +1,175 @@
+import DesignSystem
+import RunaCore
+import SwiftUI
+
+/// One row of the library (pure).
+struct SidebarRowView: View {
+    let row: SidebarRow
+    let toggle: () -> Void
+
+    var body: some View {
+        HStack(spacing: 5) {
+            disclosure
+            icon
+            Text(title)
+                .lineLimit(1)
+                .truncationMode(.middle)
+                .fontWeight(isHeading ? .semibold : .regular)
+                .foregroundStyle(isQuiet ? .secondary : .primary)
+            Spacer(minLength: 4)
+            trailing
+        }
+        .padding(.leading, CGFloat(row.depth) * 12)
+        .contentShape(Rectangle())
+        .help(help)
+    }
+
+    @ViewBuilder private var disclosure: some View {
+        if let isExpanded = row.isExpanded {
+            Button(action: toggle) {
+                Image(systemName: "chevron.right")
+                    .font(.caption2.weight(.semibold))
+                    .foregroundStyle(.secondary)
+                    .rotationEffect(.degrees(isExpanded ? 90 : 0))
+                    .frame(width: 12, height: 16)
+                    .contentShape(Rectangle())
+            }
+            .buttonStyle(.plain)
+            .accessibilityLabel(isExpanded ? "Collapse" : "Expand")
+        } else {
+            Color.clear.frame(width: 12, height: 1)
+        }
+    }
+
+    @ViewBuilder private var icon: some View {
+        switch row.kind {
+        case .repository: Image(systemName: "shippingbox").foregroundStyle(RunaColor.brandPrimary)
+        case .worktree(_, let worktree, let isCurrent, _):
+            Image(systemName: worktree.isMain ? "house" : "arrow.triangle.branch")
+                .foregroundStyle(isCurrent ? RunaColor.brandPrimary : .secondary)
+        case .directory: Image(systemName: "folder").foregroundStyle(.secondary)
+        case .file: Image(systemName: "doc.text").foregroundStyle(.secondary)
+        case .empty: EmptyView()
+        }
+    }
+
+    private var title: String {
+        switch row.kind {
+        case .repository(let folder, _, _): folder.name
+        case .worktree(_, let worktree, _, _): worktree.displayName
+        case .directory(_, _, let name, _): name
+        case .file(let document, _): document.name
+        case .empty: String(localized: "No Markdown files")
+        }
+    }
+
+    private var help: String {
+        switch row.kind {
+        case .repository(let folder, let isMissing, _):
+            isMissing ? String(localized: "This folder is gone: \(folder.url.path)") : folder.url.path
+        case .worktree(_, let worktree, _, _): worktree.url.path
+        case .directory(_, let path, _, _): path
+        case .file(let document, _): document.path
+        case .empty(let root): root.path
+        }
+    }
+
+    private var isHeading: Bool {
+        switch row.kind {
+        case .repository: true
+        case .worktree(_, _, let isCurrent, _): isCurrent
+        default: false
+        }
+    }
+
+    private var isQuiet: Bool {
+        switch row.kind {
+        case .repository(_, let isMissing, _): isMissing
+        case .empty: true
+        default: false
+        }
+    }
+
+    @ViewBuilder private var trailing: some View {
+        switch row.kind {
+        case .repository(_, _, let status):
+            if let status { StatusBadge(status: status, showsBranch: true) }
+        case .worktree(_, _, _, let status):
+            if let status { StatusBadge(status: status, showsBranch: false) }
+        case .directory(_, _, _, let hasChanges):
+            if hasChanges {
+                Circle().fill(RunaColor.gitModified).frame(width: 5, height: 5)
+                    .accessibilityLabel("Contains changes")
+            }
+        case .file(_, let state):
+            if let state {
+                Text(verbatim: state.letter)
+                    .font(.caption.monospaced().weight(.semibold))
+                    .foregroundStyle(state.color)
+                    .accessibilityLabel(state.rawValue)
+            }
+        case .empty: EmptyView()
+        }
+    }
+}
+
+extension GitFileState {
+    var color: Color {
+        switch self {
+        case .modified, .renamed: RunaColor.gitModified
+        case .added, .untracked: RunaColor.gitAdded
+        case .deleted, .conflicted: RunaColor.gitDeleted
+        }
+    }
+}
+
+/// Branch, changed Markdown files and distance to the upstream (pure).
+struct StatusBadge: View {
+    let status: RepositoryStatus
+    let showsBranch: Bool
+
+    var body: some View {
+        HStack(spacing: 5) {
+            if status.operation != nil {
+                Image(systemName: "exclamationmark.triangle.fill").foregroundStyle(RunaColor.accentEmber)
+                    .help("A rebase or merge is in progress")
+            }
+            if showsBranch, let branch = status.branch {
+                Text(branch).lineLimit(1).truncationMode(.middle)
+            }
+            if status.ahead > 0 { Text(verbatim: "↑\(status.ahead)") }
+            if status.behind > 0 { Text(verbatim: "↓\(status.behind)") }
+            if !status.markdownChanges.isEmpty {
+                Text(verbatim: "\(status.markdownChanges.count)")
+                    .padding(.horizontal, 5)
+                    .background(RunaColor.brandTint, in: Capsule())
+                    .help("Changed Markdown files")
+            }
+        }
+        .font(.caption)
+        .foregroundStyle(.secondary)
+    }
+}
+
+#Preview {
+    let folder = LibraryFolder(url: URL(fileURLWithPath: "/code/runa"))
+    let root = folder.url
+    let status = RepositoryStatus(
+        branch: "main", ahead: 1, changes: [GitFileChange(path: "specs/ux.md", state: .modified)])
+    List {
+        SidebarRowView(
+            row: SidebarRow(
+                id: "1", depth: 0, kind: .repository(folder, isMissing: false, status: status), isExpanded: true),
+            toggle: {})
+        SidebarRowView(
+            row: SidebarRow(
+                id: "2", depth: 1,
+                kind: .directory(root: root, path: "specs", name: "specs", hasChanges: true), isExpanded: true),
+            toggle: {})
+        SidebarRowView(
+            row: SidebarRow(
+                id: "3", depth: 2, kind: .file(DocumentID(root: root, path: "specs/ux.md"), state: .modified),
+                isExpanded: nil), toggle: {})
+    }
+    .frame(width: 280)
+}
