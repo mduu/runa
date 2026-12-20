@@ -27,7 +27,7 @@ We deviate **only with a clearly documented reason**. Every deviation is listed 
 | Markdown syntax that shrinks away from the caret instead of plain text | The core of the app: a spec should read like the finished page while staying plain Markdown. |
 | Multi-hue AI gradient (the family's AI accent) | AI-written text must be recognizable at once and never be taken for the user's or the file's own. |
 | Own surfaces instead of the system materials for the window, the sidebar and the inspector (as in Sylvra) | The materials take the colour of the desktop picture. Runa looks the same on each desktop, in light and dark. |
-| Own *About Runa* window instead of the standard panel (as in Sylvra) | Room for the licence texts of bundled open-source software. |
+| Own *About Runa* window instead of the standard panel (as in Sylvra) | Room for the licence texts of bundled open-source software. Same look as Sylvra and Mina, also the slow movement of the light behind the icon while the window is open. It stands still with *Reduce Motion*. |
 
 ## 3. Visual language
 
@@ -278,6 +278,7 @@ Everything Claude wrote carries the AI accent; everything the user tells Claude 
 - **Question or Order** is a switch below the field. Runa does not guess: a question cannot change a file.
 - **An order** makes Claude change files. Above the field, the place of the change is shown before sending (§14). While it runs: what Claude is doing in a line (*reading `architecture.md`*, *writing `specs/export.md`*), and `Stop`.
 - **When it is done**: a summary card in the chat lists the changed and new files; a click opens one. The file carries ✦ in the sidebar and a card above the document (`Show Changes`, `Accept`) until it is accepted or committed. A thin bar in the AI colours stands beside each changed line, in *Live* and in *Source*. The card offers `Review Changes` (the commit sheet, these files ticked), `Undo This Order` and, in a new worktree, `Discard Worktree`.
+- **Delete a chat** with the bin below the field, after a question. The copies for *Undo This Order* go with it.
 - **Claude never commits.** The way on is the user's: review, commit, push.
 - **Usage**: the rings in the toolbar show what is left, as in Sylvra and Mina: the 5-hour window (outside), the week, and the week of Fable when Claude Code reports it. They have the AI colours, ember at 20 % or less, and red below 10 %. A click shows the numbers, the reset times and *Update*. The rings are there from the start (`architecture.md` §11.1).
 - **In the window of a single file** the chat is about this file only. An order shows *Changes only `file.md`* instead of a place.

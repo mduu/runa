@@ -168,6 +168,7 @@ final class AppModel: DocumentWindow {
             "search": { self.search.isPresented = true },
             "commit": { self.commitRoot = self.currentRoot.map { CommitRoot(url: $0) } },
             "update": { self.updates.present(UpdateModel.sample) },
+            "about": { self.windows.about() },
             "settings": { self.windows.settings() },
             "worktrees": { self.isWorktreePickerPresented = true },
             "new-worktree": { self.requestNewWorktree() },

@@ -12,13 +12,13 @@ struct RunaApp: App {
     static let mainWindow = "main"
     static let fileWindow = "file"
     static let diagramWindow = "diagram"
-    static let aboutWindow = "about"
 
     var body: some Scene {
         delegate.model.windows = AppModel.Windows(
             main: { [openWindow] in openWindow(id: Self.mainWindow) },
             file: { [openWindow] in openWindow(id: Self.fileWindow, value: $0) },
-            settings: { [openSettings] in openSettings() })
+            settings: { [openSettings] in openSettings() },
+            about: { [openWindow] in openWindow(id: AboutWindow.id) })
         return scenes
     }
 
@@ -50,11 +50,7 @@ struct RunaApp: App {
         .handlesExternalEvents(matching: [])
         .commandsRemoved()
 
-        Window("About Runa", id: Self.aboutWindow) { AboutView() }
-            .windowResizability(.contentSize)
-            .restorationBehavior(.disabled)
-            .handlesExternalEvents(matching: [])
-            .commandsRemoved()
+        AboutWindow(checkForUpdates: delegate.model.checkForUpdates)
 
         Settings { SettingsView(worktrees: delegate.model.worktrees) }
     }

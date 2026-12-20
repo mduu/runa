@@ -17,3 +17,11 @@ extension UpdateModel {
             notes: "- A command-click opens paths from the terminal\n- A bar marks the lines that **Claude** changed",
             diskImage: URL(filePath: "/dev/null"), diskImageSize: 9_000_000))
 }
+
+extension AppModel {
+    /// The answer shows in the main window.
+    func checkForUpdates() {
+        windows.main()
+        Task { await updates.check(userInitiated: true) }
+    }
+}

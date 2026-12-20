@@ -12,6 +12,7 @@ extension AppModel {
         var main: () -> Void = {}
         var file: (URL) -> Void = { _ in }
         var settings: () -> Void = {}
+        var about: () -> Void = {}
     }
 
     /// Every document that is open in a window.

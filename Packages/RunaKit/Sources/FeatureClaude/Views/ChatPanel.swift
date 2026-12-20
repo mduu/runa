@@ -46,6 +46,7 @@ public struct ChatPanel<Place: View>: View {
     private let place: Place
     @Binding private var draft: ChatDraft
     @Binding private var modelName: String
+    @State private var asksToDelete = false
     @FocusState private var isFocused: Bool
 
     public init(
@@ -176,14 +177,20 @@ public struct ChatPanel<Place: View>: View {
                     ForEach(ClaudeModels.all, id: \.self) { Text(verbatim: $0.capitalized).tag($0) }
                 }
                 .pickerStyle(.inline)
-                Divider()
-                Button("New Chat") { model.clear(repository) }
-                    .disabled(isRunning || model.messages(of: repository).isEmpty)
             } label: {
                 Text(verbatim: modelName.capitalized)
             }
             .menuStyle(.borderlessButton).fixedSize()
             Spacer(minLength: 0)
+            if !isRunning, !model.messages(of: repository).isEmpty {
+                Button("Delete Chat…", systemImage: "trash") { asksToDelete = true }
+                    .labelStyle(.iconOnly).buttonStyle(.borderless).help("Delete this chat and start a new one")
+                    .confirmationDialog("Delete this chat?", isPresented: $asksToDelete) {
+                        Button("Delete Chat", role: .destructive) { model.clear(repository) }
+                    } message: {
+                        Text("You cannot undo its orders after that. Your files stay as they are.")
+                    }
+            }
             if isRunning {
                 Button("Stop", systemImage: "stop.fill") { model.stop() }
             } else {
