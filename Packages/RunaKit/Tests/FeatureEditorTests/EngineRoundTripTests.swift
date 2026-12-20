@@ -179,14 +179,49 @@ struct EngineRoundTripTests {
         #expect(try String(contentsOf: id.url, encoding: .utf8) == "OneQ word\n")
     }
 
+    /// Two windows show the same text. A command must reach only its own document.
+    @Test(arguments: [DocumentModel.Mode.live, .source])
+    func aCommandReachesOnlyItsOwnWindow(mode: DocumentModel.Mode) async throws {
+        let root = try folder()
+        defer { try? FileManager.default.removeItem(at: root) }
+        let models = [0, 1].map { _ in DocumentModel(mode: mode, autosaveDelay: .seconds(60)) }
+        let windows = models.map(window)
+        defer { for window in windows { window.close() } }
+        var views: [NSTextView] = []
+        for (index, model) in models.enumerated() {
+            let id = DocumentID(root: root, path: "\(index).md")
+            try Data("One word\n".utf8).write(to: id.url)
+            await model.open(id)
+            views.append(try await textView(in: windows[index], mode: mode, showing: "One word"))
+        }
+        for view in views { view.setSelectedRange(NSRange(location: 0, length: 3)) }
+        views[0].setSelectedRange(NSRange(location: 4, length: 4))
+        #expect(models.map { $0.selection()?.text } == ["word", "One"])
+
+        let part = try #require(models[1].selection())
+        #expect(await models[1].replace(part, with: "Two"))
+        if mode == .live {
+            views[1].setSelectedRange(NSRange(location: 0, length: 3))
+            models[1].bold()
+        }
+        for model in models { await model.flush() }
+        let files = try [0, 1].map { try String(contentsOf: root.appending(path: "\($0).md"), encoding: .utf8) }
+        #expect(files == ["One word\n", mode == .live ? "**Two** word\n" : "Two word\n"])
+    }
+
     private func textView(
         in window: NSWindow, mode: DocumentModel.Mode, showing text: String
     ) async throws -> NSTextView {
         if mode == .live { return try await engineView(in: window, showing: text) }
-        for _ in 0..<200 where SourceEditor.currentView?.string.hasPrefix(text) != true {
+        func find(_ view: NSView) -> NSTextView? {
+            if let text = view as? NSTextView, text.delegate is SourceEditor.Coordinator { return text }
+            return view.subviews.lazy.compactMap(find).first
+        }
+        for _ in 0..<200 {
+            if let view = window.contentView.flatMap(find), view.string.hasPrefix(text) { return view }
             try await Task.sleep(for: .milliseconds(20))
         }
-        return try #require(SourceEditor.currentView)
+        throw CocoaError(.fileReadUnknown)
     }
 
     /// Opens a text, lets `change` edit it key by key and returns the file.

@@ -65,21 +65,11 @@ extension DocumentModel {
 
     /// The text view on screen, if it shows the text of the model. `offset`: where its text begins in the document.
     private var activeEditor: ActiveEditor? {
-        let view = mode == .live ? EngineTextView.current : SourceEditor.currentView
+        let view = mode == .live ? link.liveView : link.sourceView
         let offset = mode == .live ? (frontmatterBlock as NSString).length : 0
         guard let view, view.string == (text as NSString).substring(from: offset) else { return nil }
         let range = view.selectedRange()
         return ActiveEditor(
             view: view, offset: offset, range: NSRange(location: range.location + offset, length: range.length))
-    }
-}
-
-extension SourceEditor {
-    @MainActor static var currentView: NSTextView? {
-        func find(_ view: NSView) -> NSTextView? {
-            if let text = view as? NSTextView, text.delegate is Coordinator { return text }
-            return view.subviews.lazy.compactMap(find).first
-        }
-        return NSApp.windows.lazy.filter(\.isVisible).compactMap { $0.contentView.flatMap(find) }.first
     }
 }

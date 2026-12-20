@@ -56,6 +56,7 @@ public final class DocumentModel {
     @ObservationIgnored private var generation = 0
     @ObservationIgnored private var replaced: Replaced?
     @ObservationIgnored var scrollOffsets: [String: CGFloat] = [:]
+    @ObservationIgnored let link = EditorLink()
     @ObservationIgnored private let disk: DocumentDisk
     @ObservationIgnored private let autosaveDelay: Duration
 

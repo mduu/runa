@@ -7,6 +7,7 @@ import SwiftUI
 
 /// The live preview. Only this folder knows the engine (specs/architecture.md §6.3).
 struct LivePreviewEditor<BlockOverlay: View>: View {
+    let link: EditorLink
     let document: DocumentID
     let parts: Frontmatter
     let isEditable: Bool
@@ -57,7 +58,7 @@ struct LivePreviewEditor<BlockOverlay: View>: View {
             ForEach(blocks.filter { $0.rect.height > 0 }) { block in
                 blockOverlay(
                     CodeBlock(id: block.id, language: block.language ?? "", code: block.code) {
-                        EngineTextView.placeCaret(inCode: block.code)
+                        link.placeCaret(inCode: block.code)
                     }
                 )
                 .frame(width: block.rect.width, height: block.rect.height)
@@ -66,7 +67,7 @@ struct LivePreviewEditor<BlockOverlay: View>: View {
         }
         .clipped()
         .onAppear {
-            links.start(openLink: openLink)
+            links.start(in: link, openLink: openLink)
             scroll(to: scrollRequest, bodyOffset: (parts.block as NSString).length)
         }
         .onDisappear { links.stop() }
@@ -96,7 +97,7 @@ struct LivePreviewEditor<BlockOverlay: View>: View {
                 findCurrentMatchHighlight: RunaNSColor.findCurrentMatch),
             services: MarkdownEditorServices(
                 images: LocalImageProvider(document: document), syntaxHighlighter: EditorServices.highlighter,
-                bus: EditorServices.bus),
+                bus: link.bus),
             // Helpers that type characters of their own stay off: an edit changes only what the user typed.
             lists: ListStyle(helpersEnabled: true, autoClosePairsEnabled: false),
             textInsets: TextInsets(horizontal: 0, vertical: 24),
@@ -113,7 +114,7 @@ struct LivePreviewEditor<BlockOverlay: View>: View {
         Task {
             // The text of a document that just opened needs its layout first.
             try? await Task.sleep(for: .milliseconds(120))
-            EditorServices.flash(range)
+            link.flash(range)
         }
     }
 }
@@ -139,54 +140,13 @@ private final class ClosureMenuItem: NSMenuItem {
 enum EditorServices {
     static let highlighter = HighlightJSBridge(
         lightBackground: RunaNSColor.codeBackgroundLight, darkBackground: RunaNSColor.codeBackgroundDark)
-
-    static let bus = MarkdownEditorBus(
-        applyBoldRequest: name("bold"), applyItalicRequest: name("italic"), findScrollToRange: name("scroll"),
-        findClearHighlights: name("clear"), findQuery: name("find"), findResults: name("results"),
-        replaceCurrent: name("replace"), replaceAll: name("replaceAll"))
-
-    private static func name(_ suffix: String) -> Notification.Name {
-        Notification.Name("com.marcduerst.runa.editor.\(suffix)")
-    }
-
-    static func post(_ name: Notification.Name?, _ info: [String: Any] = [:]) {
-        guard let name else { return }
-        NotificationCenter.default.post(name: name, object: nil, userInfo: info)
-    }
-
-    /// Scrolls to a range and marks it for a moment.
-    static func flash(_ range: NSRange) {
-        post(bus.findScrollToRange, ["range": range, "currentIndex": 0, "allRanges": [range]])
-        Task {
-            try? await Task.sleep(for: .seconds(1))
-            post(bus.findClearHighlights)
-        }
-    }
 }
 
-/// Reaches the engine's text view for the few things its API does not offer.
 @MainActor
 enum EngineTextView {
-    static var current: NSTextView? {
-        NSApp.windows.lazy.filter(\.isVisible).compactMap { $0.contentView.flatMap(find) }.first
-    }
-
     /// The engine's view class is internal, its delegate class is not.
     static func isEngineView(_ view: NSView) -> Bool {
         (view as? NSTextView)?.delegate is NativeTextViewCoordinator
-    }
-
-    private static func find(in view: NSView) -> NSTextView? {
-        if isEngineView(view) { return view as? NSTextView }
-        return view.subviews.lazy.compactMap(find).first
-    }
-
-    static func placeCaret(inCode code: String) {
-        guard let view = current else { return }
-        let range = (view.string as NSString).range(of: code)
-        guard range.location != NSNotFound else { return }
-        view.window?.makeFirstResponder(view)
-        view.setSelectedRange(NSRange(location: range.location, length: 0))
     }
 }
 
@@ -196,10 +156,12 @@ enum EngineTextView {
 final class LinkClickMonitor {
     private var monitor: Any?
 
-    func start(openLink: @escaping (String) -> Void) {
+    func start(in link: EditorLink, openLink: @escaping (String) -> Void) {
         stop()
-        monitor = NSEvent.addLocalMonitorForEvents(matching: .leftMouseDown) { event in
-            MainActor.assumeIsolated { Self.handle(event, openLink: openLink) } ? nil : event
+        monitor = NSEvent.addLocalMonitorForEvents(matching: .leftMouseDown) { [weak link] event in
+            MainActor.assumeIsolated {
+                event.window === link?.window && Self.handle(event, openLink: openLink)
+            } ? nil : event
         }
     }
 

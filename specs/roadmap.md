@@ -17,7 +17,7 @@ Status: ✅ done · 🚧 in progress · ⏳ open
 | M7 | Worktrees: the current worktree and switching, the same file in another worktree, creating worktrees in Runa's folder, where a change goes (policy as a tested table), registry and automatic cleanup, removing on a click. *The question when in doubt and the setting per repository come with the orders in M9.* | ✅ |
 | M8 | Terminal: panel with tabs (SwiftTerm, setup from Sylvra), starts in the current worktree, clickable Markdown paths, *Open in Claude Code*, external terminal *Done: all but clickable Markdown paths.* | 🚧 |
 | M9 | Claude: provider for the local CLI (from Sylvra), writing tools with proposals in place, chat with questions and orders, AI accent on changed parts, undo of an order, commit message draft, usage rings  *Open: marks on the changed parts inside a document.* | 🚧 |
-| M10 | Files: new file and folder, rename, move, Trash; Reveal in Finder, Copy Path; `open -a Runa <file>` *Done: new file, rename, Trash, Reveal in Finder, Copy Path, `open -a Runa`. Open: new folder, move.* | 🚧 |
+| M10 | Files: new file and folder, rename, move, Trash; Reveal in Finder, Copy Path; `open -a Runa <file>`; default app for Markdown, a window for a file outside the folders *Done: new file, rename, Trash, Reveal in Finder, Copy Path, `open -a Runa`, default app, window for a file. Open: new folder, move.* | 🚧 |
 | M11 | Polish and release: app icon, colours, animations, settings, performance targets, About with acknowledgements, Developer ID release, self-update, README screenshots *Done: app icon, settings, About.* | 🚧 |
 
 ## M1 in detail
@@ -80,6 +80,11 @@ Added the same day:
 - **Worktrees are short-lived and must not need manual cleanup.**
 - **Runa works out whether a change belongs in a worktree or directly on the current branch, and asks when in doubt.**
 
+Later on the same day:
+
+- **Runa can be the default app for `.md`.** A file outside the folders opens as in a simple Markdown app, with Claude and a terminal at the place of the file.
+- **The usage rings show as in Sylvra and Mina**, also before the first run.
+
 ## Assumptions of the concept
 
 Made while writing the concept, without a decision by the product owner. They are listed as open questions in [`projectidea.md`](projectidea.md) §10 and hold until answered: push as part of git, English UI, a public MIT repository, only `.md` and `.markdown`, the proposed colours and icon, documents opening editable. Two more that shape the daily use:
@@ -106,7 +111,7 @@ Version 0.1 (2026-12-20):
 - **Saving compares first**: Runa reads the file before it writes. If the file does not hold the text that Runa knows, the banner shows, also without a file event.
 - **Links**: the engine opens each link with the system. Runa takes the click before the engine: ⌘-click follows a link, a plain click places the caret.
 - **The breadcrumb is a bar above the document**, not in the toolbar. The toolbar has no room for it.
-- **One main window** in 0.1. The find and scroll requests of the engine go to all editors of the app, so a second window needs a change first.
+- **One main window** in 0.1. Files outside the folders have windows of their own.
 - **Rename and new file use a small sheet**, not a row in the tree.
 - **The ASD-STE100 skill** is a copy of danyuchn/asd-ste100-skill 0.4.1 in `.claude/skills/`, so that each agent has the same version.
 
@@ -133,7 +138,6 @@ Claude (M9, 2026-12-20):
 - **Own copies for the undo**: before an order, Runa copies the worktree's Markdown files into its own folder. The text that the CLI reports has only LF, so it cannot bring back a file with CRLF. A file that changed after the order stays as it is.
 - **A proposal shows in a panel**, not between the lines: the editor engine has no place for it.
 - **Claude's mark is on the file**, not on the changed lines. The engine does not report where a line is on the screen.
-- **The usage rings appear after the first run.** Sylvra asks with a small call at launch. In Runa, text goes to a model only after a click.
 - **An order on the default branch goes to a new worktree.** Runa cannot know that it will touch only the open document. The user can choose *Here* before sending.
 
 Look (2026-12-20, product owner: "as beautiful as Sylvra", with the AI and user colours):
@@ -141,3 +145,10 @@ Look (2026-12-20, product owner: "as beautiful as Sylvra", with the AI and user 
 - **Own surfaces** in fjord tones for light and dark, instead of the system materials.
 - **From Sylvra**: frames in the AI and user accents, the tab bar of the inspector, the split ✦ button, the filter at the top of the sidebar, settings in panes, Markdown in chat answers. Not taken: the handles at the edges of the columns. Runa has the system's buttons for both.
 - **Undo reaches the file**: on macOS 27.3, AppKit does not report undo and redo to the app. Runa now passes them on. Before, the file kept the text from before the undo until the next key press.
+
+Single files (2026-12-20):
+
+- **A window for each file**, not a place in the sidebar. The library stays as the user made it. Before, Runa added the folder of such a file.
+- **An order changes only the open file.** Beside it can lie anything, for example in the downloads. Checked with Claude Code 2.1.353, also for names with brackets, spaces and umlauts: it refused the file beside it.
+- **Runa does not take over `.md`.** It registers as an alternate editor. The user makes it the default app in the settings or in Finder.
+- **The usage request** is the same as in Sylvra and Mina, at most once in five minutes.

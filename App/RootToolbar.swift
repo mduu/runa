@@ -15,28 +15,9 @@ struct RootToolbar: ToolbarContent {
             Button("Forward", systemImage: "chevron.right") { model.goForward() }
                 .disabled(!model.canGoForward).help("Forward (⌃⌘→)")
         }
-        ToolbarItemGroup {
-            Picker("Mode", selection: Bindable(model.document).mode) {
-                Text("Live").tag(DocumentModel.Mode.live)
-                Text("Source").tag(DocumentModel.Mode.source)
-            }
-            .pickerStyle(.segmented)
-            .help("Live preview or source (⌘/)")
-            Toggle(
-                "Lock", systemImage: model.document.isLocked ? "lock.fill" : "lock.open",
-                isOn: Bindable(model.document).isLocked
-            )
-            .disabled(model.document.document == nil)
-            .help("Read-only (⌥⌘L)")
-        }
+        ToolbarItemGroup { DocumentModeControls(document: model.document) }
         ToolbarItemGroup { gitButtons }
-        ToolbarItemGroup {
-            if let usage = model.chat.usage { UsageRingsView(usage: usage) }
-            ClaudeToolbarButton(model: model)
-            Button("Terminal", systemImage: "terminal") { model.terminal.toggle() }.help("Terminal (⌃`)")
-            Button("Outline", systemImage: "sidebar.right") { model.isInspectorPresented.toggle() }
-                .help("Outline (⌥⌘0)")
-        }
+        ToolbarItemGroup { PanelControls(model: model) }
     }
 
     @ViewBuilder private var gitButtons: some View {
@@ -70,9 +51,42 @@ struct RootToolbar: ToolbarContent {
     }
 }
 
+/// Live or source, and the lock.
+struct DocumentModeControls: View {
+    let document: DocumentModel
+
+    var body: some View {
+        Picker("Mode", selection: Bindable(document).mode) {
+            Text("Live").tag(DocumentModel.Mode.live)
+            Text("Source").tag(DocumentModel.Mode.source)
+        }
+        .pickerStyle(.segmented)
+        .help("Live preview or source (⌘/)")
+        Toggle(
+            "Lock", systemImage: document.isLocked ? "lock.fill" : "lock.open",
+            isOn: Bindable(document).isLocked
+        )
+        .disabled(document.document == nil)
+        .help("Read-only (⌥⌘L)")
+    }
+}
+
+/// The limits of Claude, Claude, the terminal and the inspector.
+struct PanelControls: View {
+    let model: any DocumentWindow
+
+    var body: some View {
+        if model.chat.isInstalled { ClaudeUsageButton(model: model.chat.usage) }
+        ClaudeToolbarButton(model: model)
+        Button("Terminal", systemImage: "terminal") { model.terminal.toggle() }.help("Terminal (⌃`)")
+        Button("Outline", systemImage: "sidebar.right") { model.isInspectorPresented.toggle() }
+            .help("Outline (⌥⌘0)")
+    }
+}
+
 /// The button in the AI colours: a click opens the chat, the arrow the menu.
 private struct ClaudeToolbarButton: View {
-    let model: AppModel
+    let model: any DocumentWindow
 
     var body: some View {
         HStack(spacing: 0) {

@@ -12,7 +12,6 @@ import SwiftUI
 /// The main window: library, document, terminal and inspector.
 struct RootScreen: View {
     @Bindable var model: AppModel
-    @Environment(\.openWindow) private var openWindow
     @AppStorage(AppSettings.fontSize) private var fontSize = AppSettings.defaultFontSize
     @AppStorage(AppSettings.columnWidth) private var columnWidth = AppSettings.defaultColumnWidth
     @AppStorage("terminal.height") private var terminalHeight = 360.0
@@ -31,7 +30,8 @@ struct RootScreen: View {
             .frame(minWidth: 420)
         }
         .inspector(isPresented: $model.isInspectorPresented) {
-            InspectorPanel(model: model).inspectorColumnWidth(min: 220, ideal: 300, max: 520)
+            InspectorPanel(model: model) { ClaudeInspector(model: model) }.inspectorColumnWidth(
+                min: 220, ideal: 300, max: 520)
         }
         .containerBackground(RunaColor.surfacePrimary, for: .window)
         .toolbarBackground(RunaColor.surfacePrimary, for: .windowToolbar)
@@ -53,6 +53,7 @@ struct RootScreen: View {
             FileNameSheet(request: request) { name in await model.finish(request, name: name) }
         }
         .modifier(WorktreeSheets(model: model))
+        .task { await model.showLastDocument() }
         .alert("Runa", isPresented: presence($model.errorMessage)) {
             Button("OK") {}
         } message: {
@@ -107,7 +108,8 @@ struct RootScreen: View {
                     model: model.document,
                     appearance: EditorAppearance(fontSize: fontSize, columnWidth: columnWidth),
                     openLink: { model.openLink($0) },
-                    askClaude: model.chat.isInstalled ? { model.askClaude() } : nil, blockOverlay: diagram)
+                    askClaude: model.chat.isInstalled ? { model.askClaude() } : nil,
+                    blockOverlay: { DiagramOverlay(block: $0, renderer: model.diagrams) })
             }
             .modifier(ClaudeOverlays(model: model))
         } else if model.library.folders.isEmpty {
@@ -121,14 +123,6 @@ struct RootScreen: View {
         } else {
             ContentUnavailableView(
                 "No document", systemImage: "doc.text", description: Text("Press ⌘K to open a file."))
-        }
-    }
-
-    @ViewBuilder private func diagram(over block: CodeBlock) -> some View {
-        if block.language.lowercased() == "mermaid" {
-            DiagramBlockView(
-                source: block.code, renderer: model.diagrams,
-                zoom: { openWindow(id: RunaApp.diagramWindow, value: block.code) }, edit: block.edit)
         }
     }
 
@@ -170,7 +164,7 @@ struct RootScreen: View {
 }
 
 /// The line above the terminal: drag it to change the height.
-private struct TerminalDivider: View {
+struct TerminalDivider: View {
     @Binding var height: Double
     @State private var start: Double?
 

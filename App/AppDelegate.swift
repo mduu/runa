@@ -4,42 +4,79 @@ import RunaCore
 /// Saves before the app quits and takes files that other apps open.
 final class AppDelegate: NSObject, NSApplicationDelegate {
     let model = AppModel()
+    /// What the user opened before the app was ready.
+    private var waiting: [URL]? = []
 
     func applicationDidFinishLaunching(_ notification: Notification) {
         // A write to a terminal whose process ended must not end the app.
         signal(SIGPIPE, SIG_IGN)
+        updateMenusBeforeShortcuts()
+        NotificationCenter.default.addObserver(
+            self, selector: #selector(windowCameToFront), name: NSWindow.didBecomeMainNotification, object: nil)
         let stored = UserDefaults.standard.string(forKey: AppSettings.appearance) ?? ""
         (AppearanceSetting(rawValue: stored) ?? .auto).apply()
-        Task { await model.start() }
+        Task {
+            let urls = waiting ?? []
+            waiting = nil
+            await model.start(urls)
+        }
+    }
+
+    /// SwiftUI updates a menu only when it opens (seen on macOS 27.3). A shortcut of an item that was disabled before
+    /// would do nothing, for example ⌘F right after the launch.
+    private func updateMenusBeforeShortcuts() {
+        NSEvent.addLocalMonitorForEvents(matching: .keyDown) { event in
+            if !event.modifierFlags.isDisjoint(with: [.command, .control]) {
+                MainActor.assumeIsolated {
+                    for menu in NSApp.mainMenu?.items.compactMap(\.submenu) ?? [] {
+                        menu.delegate?.menuNeedsUpdate?(menu)
+                    }
+                }
+            }
+            return event
+        }
+    }
+
+    /// Delivered for each window of the app that becomes the main window.
+    @objc private func windowCameToFront(_ notification: Notification) {
+        if let window = notification.object as? NSWindow { model.cameToFront(window) }
     }
 
     func applicationDidBecomeActive(_ notification: Notification) {
         Task {
-            await model.document.checkDisk()
+            await model.checkAllDisks()
+            guard model.isLibraryStarted else { return }
             await model.library.refreshAll()
             model.tidyWorktrees()
         }
     }
 
     func applicationDidResignActive(_ notification: Notification) {
-        Task { await model.document.flush() }
+        Task { await model.flushAll() }
     }
 
     func application(_ application: NSApplication, open urls: [URL]) {
-        Task { for url in urls { await model.open(url) } }
+        if waiting != nil {
+            waiting? += urls
+        } else {
+            Task { for url in urls { await model.open(url) } }
+        }
     }
 
     func applicationShouldTerminateAfterLastWindowClosed(_ sender: NSApplication) -> Bool { true }
 
     func applicationShouldTerminate(_ sender: NSApplication) -> NSApplication.TerminateReply {
         Task {
-            await model.document.flush()
-            let unsaved = model.document.unsavedDocuments
+            await model.flushAll()
+            let unsaved = model.openDocuments.flatMap(\.unsavedDocuments)
             let quits = unsaved.isEmpty || confirmQuit(unsaved)
             if quits {
                 model.proposals.dismiss()
+                for file in model.files.values { file.end() }
                 await model.chat.end()
             }
+            // The question can come after the last window closed. The text needs a window.
+            if !quits, !model.document.unsavedDocuments.isEmpty { model.windows.main() }
             sender.reply(toApplicationShouldTerminate: quits)
         }
         return .terminateLater

@@ -3,6 +3,7 @@ import SwiftUI
 
 /// Find and replace for the live preview. The engine searches its own text.
 struct FindBar: View {
+    let link: EditorLink
     let isEditable: Bool
     let close: () -> Void
     @State private var query = ""
@@ -34,8 +35,8 @@ struct FindBar: View {
             }.help("Next")
             if isEditable {
                 TextField("Replace", text: $replacement).frame(maxWidth: 180)
-                Button("Replace") { replace(EditorServices.bus.replaceCurrent) }.disabled(!hasMatches)
-                Button("All") { replace(EditorServices.bus.replaceAll) }.disabled(!hasMatches)
+                Button("Replace") { replace(link.bus.replaceCurrent) }.disabled(!hasMatches)
+                Button("All") { replace(link.bus.replaceAll) }.disabled(!hasMatches)
             }
             Spacer()
             Button("Done", action: close).keyboardShortcut(.cancelAction)
@@ -46,12 +47,12 @@ struct FindBar: View {
         .padding(.vertical, 6)
         .background(RunaColor.surfaceSidebar)
         .onAppear { isFocused = true }
-        .onDisappear { EditorServices.post(EditorServices.bus.findClearHighlights) }
+        .onDisappear { link.post(link.bus.findClearHighlights) }
         .onChange(of: query) {
             index = 0
             search()
         }
-        .onReceive(NotificationCenter.default.publisher(for: EditorServices.bus.findResults ?? .init(""))) { note in
+        .onReceive(NotificationCenter.default.publisher(for: link.bus.findResults ?? .init(""))) { note in
             count = note.userInfo?["count"] as? Int ?? 0
             index = min(index, max(0, count - 1))
         }
@@ -66,13 +67,13 @@ struct FindBar: View {
     private func search() {
         if query.isEmpty {
             count = 0
-            EditorServices.post(EditorServices.bus.findClearHighlights)
+            link.post(link.bus.findClearHighlights)
         } else {
-            EditorServices.post(EditorServices.bus.findQuery, ["query": query, "currentIndex": index])
+            link.post(link.bus.findQuery, ["query": query, "currentIndex": index])
         }
     }
 
     private func replace(_ name: Notification.Name?) {
-        EditorServices.post(name, ["query": query, "replacement": replacement, "currentIndex": index])
+        link.post(name, ["query": query, "replacement": replacement, "currentIndex": index])
     }
 }

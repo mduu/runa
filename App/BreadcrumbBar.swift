@@ -88,6 +88,16 @@ struct BreadcrumbBar: View {
     }
 }
 
+struct ComparisonSheet: View {
+    let comparison: Comparison
+
+    var body: some View {
+        CompareSheet(
+            path: comparison.path, text: comparison.text, place: comparison.place, other: comparison.other,
+            otherPlace: comparison.otherPlace)
+    }
+}
+
 /// The sheets for new, compared and removed worktrees.
 struct WorktreeSheets: ViewModifier {
     @Bindable var model: AppModel
@@ -102,11 +112,7 @@ struct WorktreeSheets: ViewModifier {
             .sheet(item: $model.removal) { removal in
                 RemoveWorktreeSheet(removal: removal, isWorking: model.worktrees.isWorking) { model.remove(removal) }
             }
-            .sheet(item: $model.comparison) { comparison in
-                CompareSheet(
-                    path: comparison.path, text: comparison.text, place: comparison.place,
-                    other: comparison.other, otherPlace: comparison.otherPlace)
-            }
+            .sheet(item: $model.comparison) { ComparisonSheet(comparison: $0) }
             .alert(
                 "Worktree",
                 isPresented: Binding(

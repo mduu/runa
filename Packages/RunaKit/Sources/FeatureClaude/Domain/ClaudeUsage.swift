@@ -1,8 +1,9 @@
 import Foundation
 
-/// How much of the subscription's limits is used: the 5-hour window and the week (adapted from Sylvra).
-public struct ClaudeUsage: Equatable, Sendable {
-    public struct Window: Equatable, Sendable {
+/// How much of the subscription's limits is used: the 5-hour window, the week, and the week of Fable (adapted from
+/// Sylvra).
+public struct ClaudeUsage: Codable, Equatable, Sendable {
+    public struct Window: Codable, Equatable, Sendable {
         /// Used share, 0…1.
         public var utilization: Double
         public var resetsAt: Date?
@@ -21,13 +22,26 @@ public struct ClaudeUsage: Equatable, Sendable {
         }
     }
 
+    public enum Level: Equatable, Sendable {
+        case plenty
+        /// 20 % or less left.
+        case low
+        /// Less than 10 % left.
+        case critical
+
+        init(remaining: Double) { self = remaining < 0.1 ? .critical : remaining <= 0.2 ? .low : .plenty }
+    }
+
     public var fiveHour: Window?
     public var week: Window?
+    /// Reported only after the use of Fable.
+    public var fable: Window?
     public var updatedAt: Date
 
-    public init(fiveHour: Window? = nil, week: Window? = nil, updatedAt: Date = .now) {
+    public init(fiveHour: Window? = nil, week: Window? = nil, fable: Window? = nil, updatedAt: Date = .now) {
         self.fiveHour = fiveHour
         self.week = week
+        self.fable = fable
         self.updatedAt = updatedAt
     }
 
@@ -38,7 +52,8 @@ public struct ClaudeUsage: Equatable, Sendable {
             return old
         }
         return ClaudeUsage(
-            fiveHour: newer.fiveHour ?? keep(fiveHour), week: newer.week ?? keep(week), updatedAt: newer.updatedAt)
+            fiveHour: newer.fiveHour ?? keep(fiveHour), week: newer.week ?? keep(week),
+            fable: newer.fable ?? keep(fable), updatedAt: newer.updatedAt)
     }
 
     init?(event: [String: Any], now: Date = .now) {
@@ -53,7 +68,9 @@ public struct ClaudeUsage: Equatable, Sendable {
                 resetsAt: (raw["resetsAt"] as? Double).map(Date.init(timeIntervalSince1970:)),
                 isBlocked: status != "allowed" && status != "allowed_warning")
         }
-        self.init(fiveHour: window("five_hour"), week: window("seven_day"), updatedAt: now)
-        if fiveHour == nil, week == nil { return nil }
+        self.init(
+            fiveHour: window("five_hour"), week: window("seven_day"),
+            fable: window("seven_day_overage_included"), updatedAt: now)
+        if fiveHour == nil, week == nil, fable == nil { return nil }
     }
 }

@@ -98,6 +98,22 @@ struct ClaudeCodeProviderTests {
         #expect(value("--resume", in: order) == "s1")
     }
 
+    /// The names were tried with Claude Code 2.1.353: it changed the file and refused its neighbour.
+    @Test(arguments: [
+        ("todo.md", "todo.md"), ("Notes (1), [x].md", "Notes ?1?? ?x?.md"), ("Gr\u{F6}sse.md", "Gr?sse.md"),
+        ("Gro\u{308}sse \u{1F680}.md", "Gr?sse ??.md"), ("*.md", "?.md"),
+    ])
+    func anOrderForOneFileCanChangeOnlyThisFile(name: String, pattern: String) {
+        var order = request(.order)
+        order.onlyFile = name
+        let arguments = ClaudeCodeProvider.arguments(for: order, options: [])
+        #expect(value("--tools", in: arguments) == "Read,Edit,Write")
+        #expect(value("--allowedTools", in: arguments) == "Read(./**),Edit(./\(pattern))")
+        var question = request(.question)
+        question.onlyFile = name
+        #expect(value("--tools", in: ClaudeCodeProvider.arguments(for: question, options: [])) == "Read")
+    }
+
     /// A shell script in place of the CLI.
     private func fake(_ script: String, options: [String] = ClaudeCodeProvider.requiredOptions) throws -> URL {
         let url = FileManager.default.temporaryDirectory.appending(path: "runa-claude-\(UUID()).sh")

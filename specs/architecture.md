@@ -200,6 +200,17 @@ Since Runa saves about a second after typing stops, the second row is rare. It m
 
 The headings of the open document, from a small scanner of our own over the text (fenced code is skipped). Independent of the engine.
 
+### 6.8 A file outside the folders
+
+A file that does not lie in one of the user's folders opens in a window of its own (`FileWindowModel` in `App/`).
+
+- **Who opens what**: first Runa compares the path with the folders. Only if the file lies below a `.git`, Runa also reads the worktrees, because they lie outside their repository. All other files open at once, without any git call.
+- **Light**: if the user opens only such a file, the main window does not open and the library does not load.
+- **Watching**: file events for this one file, not for its folder. The folder can be the home folder.
+- **Own models** for the document, the terminal and the proposals. The chat store and the diagram renderer are shared.
+- **Closing** saves first. If the text cannot be saved (§6.6), the window comes back with its banner. An order that runs for the file stops, and its terminal tabs end.
+- **More than one editor**: each document has its own names for the engine's notifications (`EditorLink`), so a command never reaches the editor of another window.
+
 ## 7. Diagrams (`FeatureDiagrams`)
 
 - **Protocol** in `RunaCore`: `DiagramRendering.render(_ request: DiagramRequest) async throws -> RenderedDiagram`. Mermaid is the first kind; others can follow behind the same protocol.
@@ -312,7 +323,7 @@ protocol AgentProvider: Sendable {
 - **Flags are detected at runtime** (`--version`, `--help`), not hard-coded: model, output format, tool limits, session resume.
 - **The subscription, not an API key**: Runa passes no key and removes `ANTHROPIC_API_KEY` from the child's environment, so the CLI uses its own login. (The terminal panel is the user's shell and is left as it is.) Not logged in: Runa says so and offers to open a terminal tab with `claude`.
 - **Working directory**: the worktree chosen by §10.3.
-- **Usage**: the limit events feed a small display of the 5-hour window and the week, as in Sylvra.
+- **Usage**: the limit events feed the rings for the 5-hour window, the week and the week of Fable, as in Sylvra and Mina. If the last report is older than five minutes when a window opens, Runa sends one word to the smallest model, without tools and without text of the user. The last report lies in Runa's folder, so a new launch does not ask again at once.
 - No provider-specific code outside this adapter.
 
 ### 11.2 Three kinds of runs, three tool sets
@@ -323,6 +334,7 @@ protocol AgentProvider: Sendable {
 | **Question** in the chat | read only (read, search, list) in the worktree | nothing |
 | **Order** in the chat | read in the worktree; edit and create **Markdown files inside the worktree** | Markdown files |
 
+- **For a file outside the folders** (§6.8) the limits are tighter. A question can read in the folder of the file, but cannot search it. An order can change only this one file. Characters of the file name with a meaning in a permission rule become `?`.
 - No shell, no network tools, no git in any run. What needs them belongs in the terminal (§12).
 - The limits are passed to the CLI as its tool and permission settings. As a second line of defence Runa compares `git status` before and after an order: a changed file that is not Markdown, or lies outside the worktree, is reported and offered for revert.
 - An agent never commits or pushes. That stays a click of the user's.

@@ -35,11 +35,12 @@ public struct ChatDraft: Equatable {
     public init() {}
 }
 
-/// The conversation with Claude about one repository (container).
+/// The conversation with Claude about one repository or one file (container).
 public struct ChatPanel<Place: View>: View {
     private let model: ChatModel
     private let repository: URL
     private let documentName: String?
+    private let isSingleFile: Bool
     private let selection: () -> String?
     private let actions: ChatActions
     private let place: Place
@@ -49,7 +50,7 @@ public struct ChatPanel<Place: View>: View {
 
     public init(
         model: ChatModel, repository: URL, draft: Binding<ChatDraft>, modelName: Binding<String>,
-        documentName: String?, selection: @escaping () -> String?, actions: ChatActions,
+        documentName: String?, isSingleFile: Bool = false, selection: @escaping () -> String?, actions: ChatActions,
         @ViewBuilder place: () -> Place
     ) {
         self.model = model
@@ -57,6 +58,7 @@ public struct ChatPanel<Place: View>: View {
         _draft = draft
         _modelName = modelName
         self.documentName = documentName
+        self.isSingleFile = isSingleFile
         self.selection = selection
         self.actions = actions
         self.place = place()
@@ -66,7 +68,7 @@ public struct ChatPanel<Place: View>: View {
 
     public var body: some View {
         VStack(spacing: 0) {
-            conversation
+            conversation.frame(maxHeight: .infinity)
             composer
         }
     }
@@ -76,7 +78,10 @@ public struct ChatPanel<Place: View>: View {
         if messages.isEmpty {
             ContentUnavailableView(
                 "Ask Claude", systemImage: "sparkles",
-                description: Text("Ask about this repository, or order a change to its Markdown files."))
+                description: Text(
+                    isSingleFile
+                        ? "Ask about this file, or order a change to it."
+                        : "Ask about this repository, or order a change to its Markdown files."))
         } else {
             ScrollViewReader { proxy in
                 ScrollView {
@@ -162,7 +167,10 @@ public struct ChatPanel<Place: View>: View {
                 Text("Order").tag(AgentTask.order)
             }
             .pickerStyle(.segmented).labelsHidden().fixedSize()
-            .help("A question changes nothing. An order changes Markdown files.")
+            .help(
+                isSingleFile
+                    ? "A question changes nothing. An order changes this file."
+                    : "A question changes nothing. An order changes Markdown files.")
             Menu {
                 Picker("Model", selection: $modelName) {
                     ForEach(ClaudeModels.all, id: \.self) { Text(verbatim: $0.capitalized).tag($0) }
@@ -181,7 +189,7 @@ public struct ChatPanel<Place: View>: View {
             } else {
                 Button("Send", systemImage: "arrow.up", action: send).labelStyle(.iconOnly)
                     .buttonStyle(SendButtonStyle()).disabled(!canSend)
-                    .help(model.running == nil ? "Send (⏎)" : "Claude works in a different repository now")
+                    .help(model.running == nil ? "Send (⏎)" : "Claude works on a different request now")
             }
         }
         .controlSize(.small)

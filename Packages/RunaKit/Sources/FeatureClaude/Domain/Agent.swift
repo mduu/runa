@@ -18,9 +18,12 @@ public struct AgentRequest: Sendable {
     public var model: String
     /// Continues an earlier run in the same folder.
     public var sessionID: String?
+    /// The name of the one file in `directory` that an order can change. `nil`: every Markdown file.
+    public var onlyFile: String?
 
     public init(
-        task: AgentTask, prompt: String, systemPrompt: String, directory: URL, model: String, sessionID: String? = nil
+        task: AgentTask, prompt: String, systemPrompt: String, directory: URL, model: String, sessionID: String? = nil,
+        onlyFile: String? = nil
     ) {
         self.task = task
         self.prompt = prompt
@@ -28,6 +31,7 @@ public struct AgentRequest: Sendable {
         self.directory = directory
         self.model = model
         self.sessionID = sessionID
+        self.onlyFile = onlyFile
     }
 }
 

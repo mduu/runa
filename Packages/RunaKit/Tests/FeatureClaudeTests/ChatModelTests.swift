@@ -152,6 +152,22 @@ struct ChatModelTests {
         #expect(place.data("a.md") == Data("one typed\r\n".utf8))
     }
 
+    @Test func aChatAboutOneFileLimitsEachRunToTheFile() async throws {
+        let place = try Place()
+        defer { place.remove() }
+        let agent = FakeAgent([.event(.finished(text: "Done", isError: false))])
+        let model = place.model(agent)
+        var request = place.request("Change it", .order, paths: ["a.md"])
+        request.repository = place.root.appending(path: "a.md")
+        request.onlyFile = "a.md"
+        model.send(request)
+        await model.wait()
+        let sent = try #require(agent.requests.withLock { $0.first })
+        #expect(sent.onlyFile == "a.md" && sent.systemPrompt == Prompts.singleFile)
+        #expect(sent.prompt.contains("edit the file `a.md`, and nothing else"))
+        #expect(model.messages(of: request.repository).count == 2 && model.messages(of: place.root).isEmpty)
+    }
+
     @Test func stoppingKeepsWhatWasWrittenAndMarksIt() async throws {
         let place = try Place()
         defer { place.remove() }

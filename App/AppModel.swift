@@ -14,7 +14,7 @@ import RunaCore
 
 /// The composition root: owns the models of the slices and routes between them.
 @Observable
-final class AppModel {
+final class AppModel: DocumentWindow {
     let library: LibraryModel
     let document: DocumentModel
     let git: GitModel
@@ -46,6 +46,14 @@ final class AppModel {
     fileprivate var history: [DocumentID] = []
     private var historyIndex = -1
     @ObservationIgnored let defaults: UserDefaults
+    /// The files outside the user's folders that have a window.
+    @ObservationIgnored var files: [URL: FileWindowModel] = [:]
+    /// The file whose window is in front, for the menus. `nil`: the main window.
+    var frontFile: FileWindowModel?
+    @ObservationIgnored var windows = Windows()
+    /// Documents that are on their way into the main window.
+    @ObservationIgnored var arriving = 0
+    @ObservationIgnored private var libraryStart: Task<Void, Never>?
 
     struct CommitRoot: Identifiable {
         let url: URL
@@ -95,35 +103,62 @@ final class AppModel {
         search.documents = { [weak self] in self?.library.allDocuments ?? [] }
     }
 
-    func start() async {
-        await library.refreshAll()
-        for argument in launchURLs { await open(argument) }
-        if document.document == nil,
+    /// `urls`: what the user opened Runa with. A file outside the folders needs no main window.
+    func start(_ urls: [URL]) async {
+        let urls = urls + launchURLs
+        if urls.isEmpty { windows.main() }
+        for url in urls { await open(url) }
+        if files.isEmpty {
+            windows.main()
+            await showLastDocument()
+        }
+        presentLaunchViews()
+    }
+
+    /// Reads the folders and their worktrees, once. Runa does this only when it needs them.
+    func startLibrary() async {
+        if libraryStart == nil {
+            libraryStart = Task {
+                await library.refreshAll()
+                tidyWorktrees()
+            }
+        }
+        await libraryStart?.value
+    }
+
+    var isLibraryStarted: Bool { libraryStart != nil }
+
+    /// When the main window appears without a document.
+    func showLastDocument() async {
+        await startLibrary()
+        if document.document == nil, arriving == 0,
             let last = Self.decode(DocumentID.self, defaults.data(forKey: AppSettings.lastDocument)),
             library.location(of: last.root) != nil, FileManager.default.fileExists(atPath: last.url.path)
         {
+            arriving += 1
+            defer { arriving -= 1 }
             await show(last)
         }
-        presentLaunchViews()
-        tidyWorktrees()
     }
 
     /// `--show <view>`: a view to show at launch (used by scripts/screenshot.sh).
     private func presentLaunchViews() {
+        let front = frontWindow
         let views: [String: () -> Void] = [
-            "source": { self.document.mode = .source },
-            "outline": { self.isInspectorPresented = true },
-            "claude": { self.showChat() },
+            "source": { front.document.mode = .source },
+            "outline": { front.isInspectorPresented = true },
+            "claude": { front.showChat() },
             "order": {
-                self.draft.task = .order
-                self.showChat()
+                front.draft.task = .order
+                front.showChat()
             },
-            "writing-tools": { self.askClaude() },
-            "terminal": { self.terminal.show() },
+            "writing-tools": { front.askClaude() },
+            "terminal": { front.terminal.show() },
             "quickopen": { self.isQuickOpenPresented = true },
-            "find": { self.document.isFindPresented = true },
+            "find": { front.document.isFindPresented = true },
             "search": { self.search.isPresented = true },
             "commit": { self.commitRoot = self.currentRoot.map { CommitRoot(url: $0) } },
+            "settings": { self.windows.settings() },
             "worktrees": { self.isWorktreePickerPresented = true },
             "new-worktree": { self.requestNewWorktree() },
             "remove-worktree": {
@@ -208,48 +243,6 @@ final class AppModel {
         historyIndex += offset
         let target = history[historyIndex]
         Task { await show(target, isHistoryStep: true) }
-    }
-
-    /// A file or folder from Finder, the command line or a drop.
-    func open(_ url: URL) async {
-        var isDirectory: ObjCBool = false
-        guard FileManager.default.fileExists(atPath: url.path, isDirectory: &isDirectory) else { return }
-        if isDirectory.boolValue {
-            await library.add(url)
-            return
-        }
-        guard MarkdownFile.isMarkdown(url.path) else { return }
-        if library.document(at: url) == nil { await library.add(url.deletingLastPathComponent()) }
-        if let id = library.document(at: url) { await show(id) }
-    }
-
-    func showChat() {
-        inspectorTab = .claude
-        isInspectorPresented = true
-    }
-
-    /// `root`: the folder of a link in the chat. Without it, the link is in the open document.
-    func openLink(_ target: String, root: URL? = nil) {
-        guard let current = root.map({ DocumentID(root: $0, path: "README.md") }) ?? document.document else { return }
-        switch MarkdownLink.resolve(target, from: current) {
-        case .heading(let anchor): document.scroll(toAnchor: anchor)
-        case .external(let url): NSWorkspace.shared.open(url)
-        case .unsupported: NSSound.beep()
-        case .file(let url, let heading):
-            guard MarkdownFile.isMarkdown(url.path), let id = library.document(at: url) else {
-                // Not a document of Runa's: show where it is, never run it.
-                if FileManager.default.fileExists(atPath: url.path) {
-                    NSWorkspace.shared.activateFileViewerSelecting([url])
-                } else {
-                    errorMessage = String(localized: "The file does not exist: \(url.path)")
-                }
-                return
-            }
-            Task {
-                await show(id)
-                if let heading { document.scroll(toAnchor: heading) }
-            }
-        }
     }
 
     func open(_ hit: SearchHit) {

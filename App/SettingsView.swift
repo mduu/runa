@@ -1,3 +1,4 @@
+import DesignSystem
 import FeatureClaude
 import FeatureTerminal
 import FeatureWorktrees
@@ -12,6 +13,7 @@ struct SettingsView: View {
     @AppStorage(AppSettings.openLocked) private var openLocked = false
     @AppStorage(AppSettings.fontSize) private var fontSize = AppSettings.defaultFontSize
     @AppStorage(AppSettings.columnWidth) private var columnWidth = AppSettings.defaultColumnWidth
+    @State private var defaultApp = DefaultApp()
     @AppStorage(TerminalPreferences.fontSizeKey) private var terminalFontSize = TerminalPreferences.defaultFontSize
     @AppStorage(TerminalPreferences.leftOptionIsMetaKey) private var leftOptionIsMeta = false
 
@@ -24,11 +26,12 @@ struct SettingsView: View {
             Tab("Terminal", systemImage: "terminal") { pane { terminal } }
         }
         .frame(width: 520, height: 360)
+        .containerBackground(RunaColor.surfacePrimary, for: .window)
         .onChange(of: appearance) { _, value in value.apply() }
     }
 
     private func pane(@ViewBuilder _ content: () -> some View) -> some View {
-        Form { content() }.formStyle(.grouped)
+        Form { content() }.formStyle(.grouped).scrollContentBackground(.hidden)
     }
 
     @ViewBuilder private var general: some View {
@@ -41,6 +44,21 @@ struct SettingsView: View {
             Text("Source").tag(true)
         }
         Toggle("Open documents locked", isOn: $openLocked)
+        Section {
+            LabeledContent("Markdown files open with") {
+                if defaultApp.isRuna {
+                    Label("Runa", systemImage: "checkmark.circle.fill")
+                } else {
+                    Button("Use Runa") { Task { await defaultApp.makeRunaDefault() } }
+                }
+            }
+            if let message = defaultApp.errorMessage { Text(message).foregroundStyle(.secondary) }
+        } footer: {
+            if !defaultApp.isRuna, let name = defaultApp.currentName { Text("Now they open with \(name).") }
+        }
+        .onReceive(NotificationCenter.default.publisher(for: NSApplication.didBecomeActiveNotification)) { _ in
+            defaultApp.refresh()
+        }
     }
 
     @ViewBuilder private var text: some View {

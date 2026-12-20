@@ -116,6 +116,7 @@ flowchart LR
     Document ~~~ Terminal
 ```
 
+- **A file outside the folders** has a window of its own: the document, the inspector and the terminal. There is no sidebar, no breadcrumb and no git. The title shows the name and the folder. Toolbar: `file.md   [Live | Source] [Lock]   [◎ usage] [✦ ▾] [>_] [Inspector]`. The menus act on the window in front.
 - **One document per window.** More windows and native window tabs (⌘T) for side by side. No tab bar of our own in V1.
 - **Remembered**: the sidebar width, expanded nodes, the open document and its position, per window.
 
@@ -201,8 +202,10 @@ The diagram lies over its code block and fits into the block's frame (`architect
 | ⌥⌘0 | Toggle inspector (Outline, Claude) |
 | ⌃⌘← / ⌃⌘→ | Back / forward |
 | ⌘N | New file |
+| ⌘O | Open a file |
 | ⇧⌘O | Add folder |
 | ⌘S | Save now |
+| ⌘W | Close the window |
 | ⌥⌘C | Commit… |
 | ⌥⌘X | Pull |
 | ⌥⌘P | Push |
@@ -221,7 +224,7 @@ The sidebar is fully usable with the arrow keys; ⏎ renames, Space or → opens
 
 One window, few panes:
 
-- **General**: appearance; open documents in *Live Preview* or *Source*; open documents locked (off by default); terminal app.
+- **General**: appearance; open documents in *Live Preview* or *Source*; open documents locked (off by default); *Markdown files open with* `Use Runa`, with the name of the app that opens them now; terminal app.
 - **Text**: font, size, code font, reading column width.
 - **Claude**: found CLI and login state, model, answer language, what an order may touch (shown, not editable in V1).
 - **Worktrees**: where Runa keeps its own; the default for *Where Changes Go*; the list of Runa's worktrees with *Clean Up Now*.
@@ -274,7 +277,8 @@ Everything Claude wrote carries the AI accent; everything the user tells Claude 
 - **An order** makes Claude change files. Above the field, the place of the change is shown before sending (§14). While it runs: what Claude is doing in a line (*reading `architecture.md`*, *writing `specs/export.md`*), and `Stop`.
 - **When it is done**: a summary card in the chat lists the changed and new files; a click opens one. The file carries ✦ in the sidebar and a card above the document (`Show Changes`, `Accept`) until it is accepted or committed. The card offers `Review Changes` (the commit sheet, these files ticked), `Undo This Order` and, in a new worktree, `Discard Worktree`.
 - **Claude never commits.** The way on is the user's: review, commit, push.
-- **Usage**: the rings in the toolbar show what is left of the 5-hour window (outside) and of the week, in the AI colours, in ember at 20 % or less; hovering gives the numbers. They appear after the first run: Runa does not ask Claude only for them.
+- **Usage**: the rings in the toolbar show what is left, as in Sylvra and Mina: the 5-hour window (outside), the week, and the week of Fable when Claude Code reports it. They have the AI colours, ember at 20 % or less, and red below 10 %. A click shows the numbers, the reset times and *Update*. The rings are there from the start (`architecture.md` §11.1).
+- **In the window of a single file** the chat is about this file only. An order shows *Changes only `file.md`* instead of a place.
 
 ### 15.3 In other places
 

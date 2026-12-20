@@ -13,16 +13,6 @@ extension AppModel {
         var id: String { start.id }
     }
 
-    /// Two versions of a file.
-    struct Comparison: Identifiable {
-        let path: String
-        let text: String
-        let place: String
-        let other: URL
-        let otherPlace: String
-        var id: String { place + other.path }
-    }
-
     /// The same file in a different worktree.
     enum Counterpart: Sendable { case same, differs, missing }
 
@@ -59,6 +49,7 @@ extension AppModel {
             || library.folders.contains { library.currentRoot(of: $0).path == root.path }
             || document.document?.root.path == root.path
             || document.unsavedDocuments.contains { $0.root.path == root.path }
+            || files.keys.contains { $0.path.hasPrefix(root.path + "/") }
             || hasSession(in: root)
     }
 

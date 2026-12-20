@@ -75,8 +75,15 @@ public struct ClaudeCodeProvider: AgentProvider {
         if options.contains("--permission-prompts") { arguments += ["--permission-prompts", "none"] }
         switch request.task {
         case .text: arguments += ["--tools", ""]
-        case .question: arguments += ["--tools", "Read,Grep,Glob"]
+        // Outside the user's folders, Claude does not search the place where the file lies.
+        case .question: arguments += ["--tools", request.onlyFile == nil ? "Read,Grep,Glob" : "Read"]
         case .order:
+            if let file = request.onlyFile {
+                arguments += [
+                    "--tools", "Read,Edit,Write", "--allowedTools", "Read(./**),Edit(./\(pattern(for: file)))",
+                ]
+                break
+            }
             let rules = ["Edit", "Write"].flatMap { ["\($0)(./**/*.md)", "\($0)(./**/*.markdown)"] }
             arguments += [
                 "--tools", "Read,Grep,Glob,Edit,Write", "--allowedTools",
@@ -89,6 +96,15 @@ public struct ClaudeCodeProvider: AgentProvider {
             arguments.append("--no-session-persistence")
         }
         return arguments
+    }
+
+    /// A permission rule for one file name. Characters with a meaning in a rule become `?`, which stands for any one
+    /// character. The CLI compares composed characters (ö, not o and ¨).
+    static func pattern(for name: String) -> String {
+        let plain = Set("abcdefghijklmnopqrstuvwxyzABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789 ._-".utf16)
+        return String(
+            decoding: name.precomposedStringWithCanonicalMapping.utf16.map { plain.contains($0) ? $0 : 0x3F },
+            as: UTF16.self)
     }
 
     static func options(inHelp help: String) -> Set<String> {

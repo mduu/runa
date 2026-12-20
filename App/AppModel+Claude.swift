@@ -7,8 +7,6 @@ import RunaCore
 
 /// Claude: writing tools, questions and orders. Runa decides where an order works (specs/architecture.md §10.3).
 extension AppModel {
-    enum InspectorTab: Hashable { case outline, claude }
-
     /// An order that waits for the user's answer.
     struct OrderQuestion: Identifiable {
         let id = UUID()
@@ -18,40 +16,12 @@ extension AppModel {
     }
 
     func wireClaude() {
-        proposals.onUsage = { [weak self] in self?.chat.report($0) }
+        proposals.onUsage = { [weak self] in self?.chat.usage.report($0) }
         chat.afterFileChange = { [weak self] root in
-            await self?.document.checkDisk()
+            await self?.checkAllDisks()
             await self?.library.refresh(root: root)
         }
         library.onStatus = { [weak self] root, changed in self?.chat.keepMarks(changed: changed, in: root) }
-    }
-
-    var claudeModel: String { defaults.string(forKey: AppSettings.claudeModel) ?? ClaudeModels.standard }
-
-    // MARK: Writing tools
-
-    func askClaude() {
-        guard chat.isInstalled, !document.isReadOnly, let id = document.document,
-            let part = document.selectionOrSection()
-        else { return }
-        proposals.present(ProposalSource(document: id.url, range: part.range, text: part.text))
-    }
-
-    func acceptProposal() {
-        guard let (source, text) = proposals.accept(), document.document?.url == source.document else { return }
-        Task {
-            let part = DocumentSelection(range: source.range, text: source.text)
-            if await !document.replace(part, with: text) {
-                errorMessage = String(localized: "The document changed. Runa did not use the proposal.")
-            }
-        }
-    }
-
-    /// A proposal belongs to the text that it was made for.
-    func dropStaleProposal() {
-        guard let source = proposals.source else { return }
-        let part = DocumentSelection(range: source.range, text: source.text)
-        if document.document?.url != source.document || !document.holds(part) { proposals.dismiss() }
     }
 
     func commitDraft(for diff: String) async throws -> String {
@@ -185,14 +155,5 @@ extension AppModel {
             let worktree = place.worktree
         else { return nil }
         return { self.requestRemoval(of: worktree, in: place.folder) }
-    }
-
-    /// The text from before the last order against the file now.
-    func showChanges(of order: ChatMessage, path: String) {
-        let before = chat.archive.original(of: path, order: order.id)
-        let text = (try? Data(contentsOf: before)).flatMap(TextFile.init)?.text ?? ""
-        comparison = Comparison(
-            path: path, text: text, place: String(localized: "before the order"),
-            other: order.root.appending(path: path), otherPlace: String(localized: "now"))
     }
 }

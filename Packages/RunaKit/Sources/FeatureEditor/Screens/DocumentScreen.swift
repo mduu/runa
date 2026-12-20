@@ -28,13 +28,14 @@ public struct DocumentScreen<BlockOverlay: View>: View {
             banner
             if let document = model.document {
                 if model.isFindPresented, model.mode == .live {
-                    FindBar(isEditable: !model.isReadOnly) { model.isFindPresented = false }
+                    FindBar(link: model.link, isEditable: !model.isReadOnly) { model.isFindPresented = false }
                 }
                 editor(document).id(document)
             }
         }
         .background(RunaColor.surfacePrimary)
-        .reportsUndo()
+        .background(WindowReader(link: model.link))
+        .reportsUndo(to: model.link)
         .sheet(isPresented: $showsChanges) { changes }
     }
 
@@ -42,7 +43,7 @@ public struct DocumentScreen<BlockOverlay: View>: View {
         switch model.mode {
         case .live:
             LivePreviewEditor(
-                document: document, parts: Frontmatter(model.text, block: model.frontmatterBlock),
+                link: model.link, document: document, parts: Frontmatter(model.text, block: model.frontmatterBlock),
                 isEditable: !model.isReadOnly, appearance: appearance,
                 scrollRequest: model.scrollRequest, initialOffset: model.scrollOffsets[document.url.path],
                 editBody: { model.editBody($0, of: document) },
@@ -99,11 +100,4 @@ public struct DocumentScreen<BlockOverlay: View>: View {
         }
         .frame(minWidth: 680, minHeight: 440)
     }
-}
-
-/// Formatting commands for the live preview.
-@MainActor
-public enum EditorCommands {
-    public static func bold() { EditorServices.post(EditorServices.bus.applyBoldRequest) }
-    public static func italic() { EditorServices.post(EditorServices.bus.applyItalicRequest) }
 }

@@ -20,6 +20,7 @@ Version 0.1 is an early version. There is no release, so you must build it yours
 | Open a file by name (⌘K), search in all files, outline | yes |
 | Git: status, commit of selected files, pull with rebase, push | yes |
 | Terminal panel, start of Claude Code in a worktree | yes |
+| Default app for `.md`: a file outside your folders opens in a simple window, with Claude and a terminal | yes |
 | Writing tools, questions and orders to Claude in the app | yes |
 | Creation and automatic removal of worktrees | yes |
 | Update from GitHub | no |

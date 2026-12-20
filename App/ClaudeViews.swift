@@ -6,24 +6,24 @@ import RunaCore
 import SwiftUI
 
 /// The right side: the outline or the chat.
-struct InspectorPanel: View {
-    @Bindable var model: AppModel
+struct InspectorPanel<Claude: View>: View {
+    let model: any DocumentWindow
+    @ViewBuilder let claude: Claude
 
     var body: some View {
         VStack(spacing: 0) {
             if model.chat.isInstalled {
                 SectionTabBar(
                     items: [
-                        SectionTabItem(
-                            tab: AppModel.InspectorTab.outline, title: "Outline", symbol: "list.bullet.indent"),
+                        SectionTabItem(tab: InspectorTab.outline, title: "Outline", symbol: "list.bullet.indent"),
                         SectionTabItem(tab: .claude, title: "Claude", symbol: "sparkles"),
-                    ], selection: $model.inspectorTab
+                    ], selection: Binding(get: { model.inspectorTab }, set: { model.inspectorTab = $0 })
                 )
                 .padding(8)
                 Divider()
             }
             if model.inspectorTab == .claude, model.chat.isInstalled {
-                ClaudeInspector(model: model)
+                claude
             } else {
                 OutlineView(items: Outline.items(in: model.document.text)) { model.document.scroll(to: $0.range) }
                     .scrollContentBackground(.hidden)
@@ -34,7 +34,7 @@ struct InspectorPanel: View {
     }
 }
 
-private struct ClaudeInspector: View {
+struct ClaudeInspector: View {
     @Bindable var model: AppModel
     @AppStorage(AppSettings.claudeModel) private var modelName = ClaudeModels.standard
 
@@ -96,7 +96,7 @@ private struct OrderPlaceView: View {
 
 /// Above a document that Claude changed, until the user accepts or commits it.
 struct ClaudeChangeBar: View {
-    let model: AppModel
+    let model: any DocumentWindow
     let document: DocumentID
 
     var body: some View {
@@ -118,9 +118,9 @@ struct ClaudeChangeBar: View {
     }
 }
 
-/// The sheet and the proposal of the writing tools.
-struct ClaudeOverlays: ViewModifier {
-    @Bindable var model: AppModel
+/// The proposal of the writing tools.
+struct ProposalOverlay: ViewModifier {
+    let model: any DocumentWindow
 
     func body(content: Content) -> some View {
         content
@@ -129,6 +129,16 @@ struct ClaudeOverlays: ViewModifier {
             }
             .onChange(of: model.document.text) { model.dropStaleProposal() }
             .onChange(of: model.document.document) { model.dropStaleProposal() }
+    }
+}
+
+/// The proposal, and the question where an order goes.
+struct ClaudeOverlays: ViewModifier {
+    @Bindable var model: AppModel
+
+    func body(content: Content) -> some View {
+        content
+            .modifier(ProposalOverlay(model: model))
             .onChange(of: model.currentRoot) { model.orderChoice = nil }
             .sheet(item: $model.orderQuestion) { question in
                 ChangeTargetSheet(

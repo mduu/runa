@@ -10,11 +10,12 @@ public final class ChatModel {
     /// The repository and the folder of the run that goes on now.
     public private(set) var running: (repository: String, root: URL)?
     public private(set) var activity: AgentActivity?
-    public private(set) var usage: ClaudeUsage?
     /// Files that Claude changed and the user did not accept or commit yet, by worktree.
     public private(set) var marked: [String: Set<String>]
 
     @ObservationIgnored public var afterFileChange: (URL) async -> Void = { _ in }
+    /// The limits that each run reports.
+    @ObservationIgnored public let usage: ClaudeUsageModel
     @ObservationIgnored private let provider: any AgentProvider
     @ObservationIgnored public let archive: OrderArchive
     @ObservationIgnored private let store: JSONStore<Saved>
@@ -38,10 +39,12 @@ public final class ChatModel {
         public var context: ChatContext
         public var model: String
         public var language: String
+        /// The chat is about one file outside the user's folders: an order can change only this file.
+        public var onlyFile: String?
 
         public init(
             text: String, task: AgentTask, repository: URL, root: URL, paths: [String], context: ChatContext,
-            model: String, language: String
+            model: String, language: String, onlyFile: String? = nil
         ) {
             self.text = text
             self.task = task
@@ -51,6 +54,7 @@ public final class ChatModel {
             self.context = context
             self.model = model
             self.language = language
+            self.onlyFile = onlyFile
         }
     }
 
@@ -59,6 +63,7 @@ public final class ChatModel {
         directory: URL = AppSupport.directory
     ) {
         self.provider = provider
+        usage = ClaudeUsageModel(provider: provider, directory: directory)
         self.archive = archive
         store = JSONStore(name: "chats.json", directory: directory)
         let saved = store.load()
@@ -81,7 +86,8 @@ public final class ChatModel {
         var chat = chats[key] ?? Chat()
         let session = chat.sessions[request.root.path]
         let prompt = request.context.prompt(
-            for: request.text, rules: Prompts.rules(for: request.task, language: request.language),
+            for: request.text,
+            rules: Prompts.rules(for: request.task, language: request.language, onlyFile: request.onlyFile),
             history: session == nil ? chat.transcript() : nil)
         chat.messages.append(ChatMessage(role: .user, task: request.task, text: request.text, root: request.root))
         let answer = ChatMessage(role: .claude, task: request.task, root: request.root)
@@ -89,8 +95,9 @@ public final class ChatModel {
         chats[key] = chat
         running = (key, request.root)
         let agentRequest = AgentRequest(
-            task: request.task, prompt: prompt, systemPrompt: Prompts.chat,
-            directory: request.root, model: request.model, sessionID: session)
+            task: request.task, prompt: prompt,
+            systemPrompt: request.onlyFile == nil ? Prompts.chat : Prompts.singleFile,
+            directory: request.root, model: request.model, sessionID: session, onlyFile: request.onlyFile)
         task = Task {
             await run(agentRequest, answer: answer.id, request: request)
             running = nil
@@ -142,7 +149,7 @@ public final class ChatModel {
         case .text(let text): update(answer, key) { $0.text += text }
         case .textBreak: update(answer, key) { if !$0.text.isEmpty { $0.text += "\n\n" } }
         case .activity(let current): activity = current
-        case .usage(let newer): report(newer)
+        case .usage(let newer): usage.report(newer)
         case .wroteFile(let path, let before):
             let known = message(answer, key)?.changes ?? []
             let changes = await archive.record(path, before: before, in: known, order: answer, root: root)
@@ -155,8 +162,6 @@ public final class ChatModel {
             }
         }
     }
-
-    public func report(_ newer: ClaudeUsage) { usage = usage.map { $0.merging(newer) } ?? newer }
 
     // MARK: After an order
 
