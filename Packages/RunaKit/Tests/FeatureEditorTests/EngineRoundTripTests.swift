@@ -30,14 +30,7 @@ struct EngineRoundTripTests {
         try FileManager.default.createDirectory(at: root, withIntermediateDirectories: true)
         defer { try? FileManager.default.removeItem(at: root) }
         let model = DocumentModel(autosaveDelay: .seconds(60))
-        let window = NSWindow(
-            contentRect: NSRect(x: -4000, y: -4000, width: 900, height: 700), styleMask: [.titled], backing: .buffered,
-            defer: false)
-        window.isReleasedWhenClosed = false
-        window.contentView = NSHostingView(
-            rootView: DocumentScreen(
-                model: model, appearance: EditorAppearance(), openLink: { _ in }, blockOverlay: { _ in EmptyView() }))
-        window.orderFrontRegardless()
+        let window = window(for: model)
         defer { window.close() }
 
         for (index, sample) in (Self.samples + Self.specs).enumerated() {
@@ -62,6 +55,106 @@ struct EngineRoundTripTests {
             #expect(edited[position] == UInt8(ascii: "Q"), "typing in sample \(index)")
             #expect(edited.prefix(position) + edited.dropFirst(position + 1) == original, "typing in sample \(index)")
         }
+    }
+
+    /// Types and pastes like a user. Each key arrives on its own.
+    @Test(arguments: [
+        ("x\n", "x", "a -> b <- c --> d <!-- note -->", "xa -> b <- c --> d <!-- note -->\n"),
+        ("x\n", "x", " [[ -f a || -f b ]] (y) {z}", "x [[ -f a || -f b ]] (y) {z}\n"),
+        ("```bash\nif [[ -f a || -f b ]]; then\n```\n", "-f a", "b", "```bash\nif [[ -f ab || -f b ]]; then\n```\n"),
+        (
+            "| a | b |\n|---|---|\n| 1 | 2 |\n", "| 1 | 2 |", "\n| 3 | 4 |",
+            "| a | b |\n|---|---|\n| 1 | 2 |\n| 3 | 4 |\n"
+        ),
+        ("- one\n", "one", "\ntwo", "- one\n- two\n"),
+        ("$$x$$\n", "$$x$$", "y", "$$x$$y\n"),
+    ])
+    func typesWhatTheUserTypes(text: String, after: String, keys: String, expected: String) async throws {
+        let result = try await edited(text) { view in
+            let place = (view.string as NSString).range(of: after)
+            view.setSelectedRange(NSRange(location: NSMaxRange(place), length: 0))
+            for key in keys { view.insertText(String(key), replacementRange: view.selectedRange()) }
+        }
+        #expect(result == expected)
+    }
+
+    @Test func pastesWhatWasCopied() async throws {
+        let pasteboard = NSPasteboard.general
+        let saved = pasteboard.string(forType: .string)
+        defer {
+            pasteboard.clearContents()
+            if let saved { pasteboard.setString(saved, forType: .string) }
+        }
+        let copied = "  - item\n\n\n\n    code • x\n"
+        let result = try await edited("- a\nend\n") { view in
+            pasteboard.clearContents()
+            pasteboard.setString(copied, forType: .string)
+            view.setSelectedRange(NSRange(location: 4, length: 0))
+            view.paste(nil)
+        }
+        #expect(result == "- a\n" + copied + "end\n")
+    }
+
+    /// An agent changes the frontmatter, then the user types in the body.
+    @Test func typingKeepsFrontmatterThatChangedOnDisk() async throws {
+        let root = try folder()
+        defer { try? FileManager.default.removeItem(at: root) }
+        let model = DocumentModel(autosaveDelay: .seconds(60))
+        let window = window(for: model)
+        defer { window.close() }
+        let id = DocumentID(root: root, path: "a.md")
+        try Data("---\nd: old\n---\nBody\n".utf8).write(to: id.url)
+        await model.open(id)
+        _ = try await engineView(in: window, showing: "Body")
+        try Data("---\nd: new\n---\nText\n".utf8).write(to: id.url)
+        await model.checkDisk()
+        let view = try await engineView(in: window, showing: "Text")
+        view.insertText("Q", replacementRange: NSRange(location: 4, length: 0))
+        await model.flush()
+        #expect(try String(contentsOf: id.url, encoding: .utf8) == "---\nd: new\n---\nTextQ\n")
+    }
+
+    /// Frontmatter that the user types in the live preview stays in the file.
+    @Test func typedFrontmatterIsKept() async throws {
+        let result = try await edited("Body\n") { view in
+            view.setSelectedRange(NSRange(location: 0, length: 0))
+            for key in "---\nname: x\n---\nAB" { view.insertText(String(key), replacementRange: view.selectedRange()) }
+        }
+        #expect(result == "---\nname: x\n---\nABBody\n")
+    }
+
+    /// Opens a text, lets `change` edit it key by key and returns the file.
+    private func edited(_ text: String, _ change: (NSTextView) -> Void) async throws -> String {
+        let root = try folder()
+        defer { try? FileManager.default.removeItem(at: root) }
+        let model = DocumentModel(autosaveDelay: .seconds(60))
+        let window = window(for: model)
+        defer { window.close() }
+        let id = DocumentID(root: root, path: "a.md")
+        try Data(text.utf8).write(to: id.url)
+        await model.open(id)
+        change(try await engineView(in: window, showing: text))
+        await model.flush()
+        return try String(contentsOf: id.url, encoding: .utf8)
+    }
+
+    private func folder() throws -> URL {
+        let url = FileManager.default.temporaryDirectory.appending(
+            path: "runa-engine-\(UUID())", directoryHint: .isDirectory)
+        try FileManager.default.createDirectory(at: url, withIntermediateDirectories: true)
+        return url
+    }
+
+    private func window(for model: DocumentModel) -> NSWindow {
+        let window = NSWindow(
+            contentRect: NSRect(x: -4000, y: -4000, width: 900, height: 700), styleMask: [.titled], backing: .buffered,
+            defer: false)
+        window.isReleasedWhenClosed = false
+        window.contentView = NSHostingView(
+            rootView: DocumentScreen(
+                model: model, appearance: EditorAppearance(), openLink: { _ in }, blockOverlay: { _ in EmptyView() }))
+        window.orderFrontRegardless()
+        return window
     }
 
     private func engineView(in window: NSWindow, showing body: String) async throws -> NSTextView {

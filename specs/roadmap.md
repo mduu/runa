@@ -95,7 +95,10 @@ Decisions made while building without the product owner present. Revisit when co
 
 Version 0.1 (2026-12-20):
 
-- **M1a, editor engine: taken.** swift-markdown-engine 0.16.0 holds the round trip rule. A test types into the real engine and compares the bytes for samples (CRLF, byte order mark, tables, `[[a|b]]`) and for the specs of this repository. Not checked yet: fluid typing in a document of 200 KB.
+- **M1a, editor engine: taken.** swift-markdown-engine 0.16.0 holds the round trip rule. A test types into the real engine and compares the bytes for samples (CRLF, byte order mark, tables, `[[a|b]]`) and for the specs of this repository. Typing in a document of 219 KB takes 12 ms for each key (median, release build).
+- **The engine is a patched copy** in `Packages/swift-markdown-engine`. Version 0.16.0 changes text that the user did not change: `->` becomes an arrow, pasted text loses its indent, and `[[a|b]]` can lose `|b`. The engine has no setting for this. `RUNA-PATCHES.md` lists the patches. Next step for the product owner: decide if Runa proposes settings upstream.
+- **List helper**: Return and Tab in a list or quote still continue or indent it. All other typed and pasted text goes in unchanged.
+- **After *Take Theirs*** the user's text stays available until *Dismiss*, also after typing, a new change on disk, or a change of the document.
 - **Frontmatter** does not go to the engine. The adapter cuts it from the text, shows it as a block above the text and adds it again to each edit. The source mode edits it.
 - **CRLF**: a file with only CRLF is edited with LF and saved with CRLF. A file with mixed endings goes to the editor as it is.
 - **M1b, diagrams: overlay.** The diagram lies over its code block and is fitted into the block's frame. The zoom window shows the natural size. No change in the engine is necessary.

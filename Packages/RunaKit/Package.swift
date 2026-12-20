@@ -18,7 +18,8 @@ let featureSlices = [
 let allModules = ["RunaCore", "Platform", "DesignSystem"] + featureSlices
 
 /// Third-party dependencies per slice (keep minimal, see AGENTS.md).
-/// - MarkdownEngine (Apache 2.0): the live preview editor, used only in `FeatureEditor/Adapters`.
+/// - MarkdownEngine (Apache 2.0): the live preview editor, used only in `FeatureEditor/Adapters`. A patched copy,
+///   see Packages/swift-markdown-engine/RUNA-PATCHES.md.
 /// - SwiftTerm (MIT): terminal emulator and PTY for the terminal panel.
 let sliceDependencies: [String: [Target.Dependency]] = [
     "FeatureEditor": [
@@ -41,7 +42,7 @@ let package = Package(
         .library(name: "RunaKit", targets: allModules)
     ],
     dependencies: [
-        .package(url: "https://github.com/nodes-app/swift-markdown-engine", exact: "0.16.0"),
+        .package(path: "../swift-markdown-engine"),
         .package(url: "https://github.com/migueldeicaza/SwiftTerm", exact: "1.99.4"),
     ],
     targets: [

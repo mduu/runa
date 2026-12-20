@@ -17,8 +17,12 @@ public enum StatusParser {
             case "2":
                 // 2 XY sub mH mI mW hH hI Xscore path, then the old path as an entry of its own
                 let original = entries.popFirst()
+                // A copy (`status.renames=copies`) leaves the old file alone: it is a new file.
                 if let path = field(9, of: entry) {
-                    status.changes.append(GitFileChange(path: path, state: .renamed, originalPath: original))
+                    let isRename = field(8, of: entry)?.hasPrefix("R") == true
+                    status.changes.append(
+                        GitFileChange(
+                            path: path, state: isRename ? .renamed : .added, originalPath: isRename ? original : nil))
                 }
             case "u":
                 // u XY sub m1 m2 m3 mW h1 h2 h3 path

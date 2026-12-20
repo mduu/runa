@@ -55,7 +55,10 @@ public struct GitService: RepositoryStatusProviding {
     public func commit(_ changes: [GitFileChange], message: String, in root: URL) async throws {
         guard !changes.isEmpty else { return }
         let new = changes.filter { $0.state == .untracked }.map(\.path)
-        if !new.isEmpty { try await git.write(["--literal-pathspecs", "add", "--"] + new, in: root) }
+        // Only the intent to add: if a hook stops the commit, no content stays staged.
+        if !new.isEmpty {
+            try await git.write(["--literal-pathspecs", "add", "--intent-to-add", "--"] + new, in: root)
+        }
         let paths = changes.flatMap { [$0.originalPath, $0.path].compactMap(\.self) }
         try await git.write(["--literal-pathspecs", "commit", "-m", message, "--"] + paths, in: root)
     }

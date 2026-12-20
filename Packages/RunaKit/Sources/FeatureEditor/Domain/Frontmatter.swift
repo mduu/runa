@@ -7,7 +7,12 @@ struct Frontmatter: Equatable {
     let body: String
 
     init(_ text: String) {
-        block = Self.block(of: text)
+        self.init(text, block: Self.block(of: text))
+    }
+
+    /// Splits at a known block.
+    init(_ text: String, block: String) {
+        self.block = block
         body = String(text.dropFirst(block.count))
     }
 

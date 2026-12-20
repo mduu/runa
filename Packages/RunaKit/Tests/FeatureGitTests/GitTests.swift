@@ -32,6 +32,11 @@ struct StatusParserTests {
             ])
     }
 
+    @Test func aCopyDoesNotBringTheOldFile() {
+        let output = "2 C. N... 100644 100644 100644 a b C100 copy.md\0source.md\0"
+        #expect(StatusParser.parse(output).changes == [GitFileChange(path: "copy.md", state: .added)])
+    }
+
     @Test func detachedHeadHasNoBranch() {
         #expect(StatusParser.parse("# branch.head (detached)\0").branch == nil)
     }
@@ -109,6 +114,26 @@ struct GitServiceTests {
         let left = try await service.status(of: root).changes
         #expect(Set(left.map(\.path)) == ["b.swift", "staged.txt", "new 1.md"])
         #expect(left.first { $0.path == "staged.txt" }?.state == .added)
+    }
+
+    @Test func aRejectedCommitLeavesNothingStaged() async throws {
+        let root = try await repository()
+        defer { try? FileManager.default.removeItem(at: root) }
+        try write("one\n", "a.md", in: root)
+        try await commitAll("Start", in: root)
+        let hooks = root.appending(path: ".git/test-hooks")
+        try FileManager.default.createDirectory(at: hooks, withIntermediateDirectories: true)
+        try write("#!/bin/sh\necho refused >&2\nexit 1\n", ".git/test-hooks/pre-commit", in: root)
+        let hook = hooks.appending(path: "pre-commit").path
+        try FileManager.default.setAttributes([.posixPermissions: 0o755], ofItemAtPath: hook)
+        try await git.write(["config", "core.hooksPath", hooks.path], in: root)
+        try write("new\n", "new.md", in: root)
+        let changes = try await service.status(of: root).changes
+        await #expect(throws: GitError.self) { try await service.commit(changes, message: "x", in: root) }
+        #expect(try await git.read(["diff", "--cached", "--name-only", "--ita-invisible-in-index"], in: root).isEmpty)
+        try await git.write(["config", "core.hooksPath", "/dev/null"], in: root)
+        try await service.commit(try await service.status(of: root).changes, message: "y", in: root)
+        #expect(try await git.read(["show", "HEAD:new.md"], in: root) == "new\n")
     }
 
     @Test func pullRebasesPushesAndStopsOnAConflict() async throws {

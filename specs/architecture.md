@@ -167,6 +167,8 @@ The live preview is an AppKit text view on TextKit 2 that styles Markdown in pla
 - It is **pre-1.0**: the API may change between minor versions. Pin an exact version.
 - Not found in it: Mermaid, YAML frontmatter, raw HTML. See §7 and §19.
 
+Runa uses a **patched copy** of version 0.16.0 (`Packages/swift-markdown-engine`, patches in `RUNA-PATCHES.md`), because the engine changes typed and pasted text and has no setting for it.
+
 The engine is wrapped by **one adapter** (`FeatureEditor/Adapters`). The rest of Runa talks to a small protocol of its own (text binding, mode, read-only, scroll and caret position, callbacks), so the engine can be replaced.
 
 **Fallback** if the engine fails the checks of milestone M1: an editor of our own on the basis of Mina's `MarkdownStyler` and `MarkdownTextView` (`DesignSystem/Markdown`), which styles Markdown in an `NSTextView` and dims the syntax instead of hiding it. Never a web-based editor.

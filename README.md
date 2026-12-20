@@ -51,4 +51,4 @@ scripts/test.sh      # runs the tests and builds the app
 
 ## License
 
-[MIT](LICENSE). Runa uses [swift-markdown-engine](https://github.com/nodes-app/swift-markdown-engine) (Apache 2.0), [Mermaid](https://mermaid.js.org) (MIT), [SwiftTerm](https://github.com/migueldeicaza/SwiftTerm) (MIT) and [highlight.js](https://highlightjs.org) (BSD-3-Clause).
+[MIT](LICENSE). Runa uses [swift-markdown-engine](https://github.com/nodes-app/swift-markdown-engine) (Apache 2.0, a patched copy), [Mermaid](https://mermaid.js.org) (MIT), [SwiftTerm](https://github.com/migueldeicaza/SwiftTerm) (MIT) and [highlight.js](https://highlightjs.org) (BSD-3-Clause).

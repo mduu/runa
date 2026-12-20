@@ -94,6 +94,42 @@ struct DocumentModelTests {
         #expect(try disk(b) == "mine\n")
     }
 
+    @Test func myTextSurvivesTypingChangesAndOtherDocuments() async throws {
+        let model = DocumentModel(autosaveDelay: .seconds(60))
+        await model.open(b)
+        model.edit("mine\n", of: b)
+        try Data("theirs\n".utf8).write(to: b.url)
+        await model.checkDisk()
+        await model.takeTheirs()
+        model.edit("theirs!\n", of: b)
+        await model.save()
+        try Data("theirs 2\n".utf8).write(to: b.url)
+        await model.checkDisk()
+        await model.open(a)
+        await model.open(b)
+        #expect(model.banner == .tookTheirs)
+        model.restoreMine()
+        #expect(model.text == "mine\n")
+        model.restoreMine()
+        #expect(model.text == "theirs 2\n")
+        model.dismissBanner()
+        #expect(model.banner == nil)
+    }
+
+    @Test func aKeyPressedDuringAReloadIsAConflict() async throws {
+        try Data("---\nd: old\n---\nText\n".utf8).write(to: b.url)
+        let model = DocumentModel(autosaveDelay: .seconds(60))
+        await model.open(b)
+        try Data("---\nd: new\n---\nText by an agent\n".utf8).write(to: b.url)
+        await model.checkDisk()
+        // The engine reports the key one turn late, with the text from before.
+        model.editBody("Textx\n", of: b)
+        #expect(model.banner == .changedOnDisk)
+        #expect(model.text == "---\nd: old\n---\nTextx\n")
+        await model.flush()
+        #expect(try disk(b) == "---\nd: new\n---\nText by an agent\n")
+    }
+
     @Test func keepMineWritesTheBuffer() async throws {
         let model = DocumentModel(autosaveDelay: .seconds(60))
         await model.open(b)

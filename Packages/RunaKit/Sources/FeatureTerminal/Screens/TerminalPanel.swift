@@ -33,9 +33,10 @@ public struct TerminalPanel<Accessory: View>: View {
                 TerminalHostView(view: store.view(for: session, in: model))
                     .id(session.id)
                     .padding(.leading, 6)
-                    .background(RunaColor.terminalBackground)
+                    // Without this the dark colour reaches below the sidebar.
+                    .background(RunaColor.terminalBackground, ignoresSafeAreaEdges: [])
             } else {
-                RunaColor.terminalBackground
+                Color.clear.background(RunaColor.terminalBackground, ignoresSafeAreaEdges: [])
             }
         }
         .alert(

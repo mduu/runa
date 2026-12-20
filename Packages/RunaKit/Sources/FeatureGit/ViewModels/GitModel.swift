@@ -1,5 +1,6 @@
 import Foundation
 import Observation
+import Platform
 import RunaCore
 
 /// Runs the git actions, one at a time, each on a click.
@@ -63,6 +64,11 @@ public final class GitModel {
         let service = service
         let task = Task { () -> Bool in
             do {
+                // The status in the window can be old: ask git again.
+                if action != .abort, try await service.status(of: root).operation != nil {
+                    throw GitError.failed(
+                        message: String(localized: "A rebase or merge is in progress. Finish it first."))
+                }
                 try await work(service)
                 return true
             } catch {

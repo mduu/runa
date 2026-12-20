@@ -20,6 +20,11 @@ public final class LibraryModel {
     private var expanded: Set<String> = []
     public var filter = ""
 
+    /// The working copy of the open document: watched also when its row is closed.
+    @ObservationIgnored public var pinnedRoot: URL? {
+        didSet { if pinnedRoot != oldValue { updateWatcher() } }
+    }
+
     /// Paths that changed on disk (for the open document).
     @ObservationIgnored public var onDiskChange: (([String]) -> Void)?
 
@@ -207,7 +212,8 @@ public final class LibraryModel {
     private func activeRoots(of folder: LibraryFolder) -> [URL] {
         let current = currentRoot(of: folder)
         let others = (worktrees[folder.id] ?? []).filter {
-            !$0.isStale && $0.url != current && expanded.contains(SidebarRow.id(of: $0))
+            !$0.isStale && $0.url != current
+                && (expanded.contains(SidebarRow.id(of: $0)) || $0.url.path == pinnedRoot?.path)
         }
         return [current] + others.map(\.url)
     }

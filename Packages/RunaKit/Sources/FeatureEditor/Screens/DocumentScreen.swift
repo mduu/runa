@@ -38,9 +38,10 @@ public struct DocumentScreen<BlockOverlay: View>: View {
         switch model.mode {
         case .live:
             LivePreviewEditor(
-                document: document, text: model.text, isEditable: !model.isReadOnly, appearance: appearance,
+                document: document, parts: Frontmatter(model.text, block: model.frontmatterBlock),
+                isEditable: !model.isReadOnly, appearance: appearance,
                 scrollRequest: model.scrollRequest, initialOffset: model.scrollOffsets[document.url.path],
-                edit: { model.edit($0, of: document) },
+                editBody: { model.editBody($0, of: document) },
                 persistOffset: { model.scrollOffsets[document.url.path] = $0 }, openLink: openLink,
                 blockOverlay: blockOverlay)
         case .source:

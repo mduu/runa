@@ -121,6 +121,12 @@ final class AppModel {
         currentRoot.flatMap { library.roots[$0.path]?.status }
     }
 
+    /// Where commit, pull and push can run now. `nil` without git, while git runs, and during a rebase or merge.
+    var gitRoot: URL? {
+        guard let status = currentStatus, status.operation == nil, git.running == nil else { return nil }
+        return currentRoot
+    }
+
     /// `repository › branch`, for the window's subtitle.
     var locationTitle: String {
         guard let root = currentRoot, let place = library.location(of: root) else { return "" }
@@ -133,6 +139,7 @@ final class AppModel {
     func show(_ id: DocumentID, isHistoryStep: Bool = false) async {
         await document.open(id, locked: defaults.bool(forKey: AppSettings.openLocked))
         guard document.document == id else { return }
+        library.pinnedRoot = id.root
         library.reveal(id)
         terminal.defaultDirectory = id.root
         terminal.defaultTitle = locationTitle
@@ -259,6 +266,10 @@ final class AppModel {
     func moveToTrash(_ id: DocumentID) {
         Task {
             if document.document == id { await document.flush() }
+            guard !document.unsavedDocuments.contains(id) else {
+                errorMessage = String(localized: "This file has text that is not saved. Decide in the document first.")
+                return
+            }
             do {
                 try FileOperations.moveToTrash(id)
                 if document.document == id { document.discard() }
@@ -297,7 +308,7 @@ extension AppModel {
         if currentRoot != nil {
             items.append(.command(String(localized: "New File…"), symbol: "doc.badge.plus") { self.requestNewFile() })
         }
-        if let root = currentRoot, currentStatus != nil {
+        if let root = gitRoot {
             items += [
                 .command(String(localized: "Commit…"), symbol: "checkmark.circle") {
                     self.commitRoot = CommitRoot(url: root)

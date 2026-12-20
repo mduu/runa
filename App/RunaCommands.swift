@@ -62,7 +62,7 @@ struct RunaCommands: Commands {
 
     @ViewBuilder private var repositoryItems: some View {
         let root = model.currentRoot
-        let isOff = root == nil || model.currentStatus == nil || model.git.running != nil
+        let isOff = model.gitRoot == nil
         Button("Commit…") { if let root { model.commitRoot = .init(url: root) } }
             .keyboardShortcut("c", modifiers: [.option, .command]).disabled(isOff)
         Button("Pull") { if let root { Task { await model.git.pull(root) } } }

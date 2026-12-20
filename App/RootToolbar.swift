@@ -44,7 +44,7 @@ struct RootToolbar: ToolbarContent {
 
     @ViewBuilder private var gitButtons: some View {
         if let root = model.currentRoot, let status = model.currentStatus {
-            let isBlocked = model.git.running != nil || status.operation != nil
+            let isBlocked = model.gitRoot == nil
             Button {
                 model.commitRoot = .init(url: root)
             } label: {

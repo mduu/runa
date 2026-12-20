@@ -8,12 +8,13 @@ import SwiftUI
 /// The live preview. Only this folder knows the engine (specs/architecture.md §6.3).
 struct LivePreviewEditor<BlockOverlay: View>: View {
     let document: DocumentID
-    let text: String
+    let parts: Frontmatter
     let isEditable: Bool
     let appearance: EditorAppearance
     let scrollRequest: DocumentModel.ScrollRequest?
     let initialOffset: CGFloat?
-    let edit: (String) -> Void
+    /// Gets the text below the frontmatter. The engine keeps the first closure, so it must not capture any text.
+    let editBody: (String) -> Void
     let persistOffset: (CGFloat) -> Void
     let openLink: (String) -> Void
     @ViewBuilder let blockOverlay: (CodeBlock) -> BlockOverlay
@@ -22,14 +23,16 @@ struct LivePreviewEditor<BlockOverlay: View>: View {
     @State private var links = LinkClickMonitor()
 
     var body: some View {
-        let parts = Frontmatter(text)
         NativeTextViewWrapper(
-            text: Binding(get: { parts.body }, set: { edit(parts.block + $0) }),
+            text: Binding(get: { parts.body }, set: { [editBody] in editBody($0) }),
             configuration: configuration,
             fontName: NSFont.systemFont(ofSize: 13).fontName,
             fontSize: appearance.fontSize,
             documentId: document.url.path,
             isEditable: isEditable,
+            // What the click monitor does not see still goes through Runa's link rules.
+            onLinkClick: { [openLink] target in openLink(target) },
+            onBuildContextMenu: { menu, _ in Self.withoutLinkItems(menu) },
             onCodeBlockSelectionChange: { blocks = $0 },
             header: parts.block.isEmpty
                 ? nil
@@ -59,6 +62,15 @@ struct LivePreviewEditor<BlockOverlay: View>: View {
         .onChange(of: scrollRequest) { _, request in
             scroll(to: request, bodyOffset: (parts.block as NSString).length)
         }
+    }
+
+    /// AppKit's *Open Link* opens every scheme, so it goes.
+    private static func withoutLinkItems(_ menu: NSMenu) -> NSMenu {
+        for item in menu.items {
+            let action = item.action.map(NSStringFromSelector) ?? ""
+            if action.localizedCaseInsensitiveContains("openLink") { menu.removeItem(item) }
+        }
+        return menu
     }
 
     private var configuration: MarkdownEditorConfiguration {
