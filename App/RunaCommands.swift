@@ -7,6 +7,7 @@ struct RunaCommands: Commands {
     let model: AppModel
     @Environment(\.openWindow) private var openWindow
     @AppStorage(AppSettings.fontSize) private var fontSize = AppSettings.defaultFontSize
+    @AppStorage(AppSettings.appearance) private var appearance = AppearanceSetting.auto
 
     var body: some Commands {
         CommandGroup(replacing: .appInfo) {
@@ -49,6 +50,10 @@ struct RunaCommands: Commands {
             Button("Larger Text") { setFontSize(fontSize + 1) }.keyboardShortcut("+")
             Button("Smaller Text") { setFontSize(fontSize - 1) }.keyboardShortcut("-")
             Button("Default Text Size") { setFontSize(AppSettings.defaultFontSize) }.keyboardShortcut("0")
+            Picker("Appearance", selection: $appearance) {
+                ForEach(AppearanceSetting.allCases) { Text($0.title).tag($0) }
+            }
+            .onChange(of: appearance) { _, value in value.apply() }
             Divider()
         }
         CommandMenu("Go") {
@@ -58,6 +63,13 @@ struct RunaCommands: Commands {
                 .disabled(!model.canGoForward)
         }
         CommandMenu("Repository") { repositoryItems }
+        CommandMenu("Claude") {
+            Button("Ask Claude About the Text…") { model.askClaude() }.keyboardShortcut("j")
+                .disabled(!model.chat.isInstalled || !hasDocument || model.document.isReadOnly)
+            Button("Chat") { model.showChat() }.keyboardShortcut("j", modifiers: [.option, .command])
+                .disabled(!model.chat.isInstalled)
+            Button("Stop Claude") { model.chat.stop() }.disabled(model.chat.running == nil)
+        }
     }
 
     @ViewBuilder private var repositoryItems: some View {

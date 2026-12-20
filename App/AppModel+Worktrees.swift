@@ -13,14 +13,14 @@ extension AppModel {
         var id: String { start.id }
     }
 
-    /// The open document and the same file in a different worktree.
+    /// Two versions of a file.
     struct Comparison: Identifiable {
-        let document: DocumentID
+        let path: String
         let text: String
         let place: String
-        let worktree: Worktree
-        var id: String { worktree.id }
-        var other: URL { worktree.url.appending(path: document.path) }
+        let other: URL
+        let otherPlace: String
+        var id: String { place + other.path }
     }
 
     /// The same file in a different worktree.
@@ -48,13 +48,18 @@ extension AppModel {
             .map(\.id)
     }
 
+    /// A terminal tab or an order of Runa's runs there.
+    func hasSession(in root: URL) -> Bool {
+        !sessions(in: root).isEmpty || chat.running?.root.path == root.path
+    }
+
     /// The automatic cleanup never touches a worktree for which this is true.
     private func isInUse(_ root: URL) -> Bool {
         git.running != nil
             || library.folders.contains { library.currentRoot(of: $0).path == root.path }
             || document.document?.root.path == root.path
             || document.unsavedDocuments.contains { $0.root.path == root.path }
-            || !sessions(in: root).isEmpty
+            || hasSession(in: root)
     }
 
     // MARK: New and switch
@@ -73,14 +78,16 @@ extension AppModel {
 
     /// Makes a worktree current and opens the same file there, if it exists.
     func switchWorktree(_ worktree: Worktree, in folder: LibraryFolder) {
-        Task {
-            let old = document.document
-            let wasHere = old.map { library.location(of: $0.root)?.folder.id == folder.id } ?? false
-            worktrees.markUsed(worktree.url)
-            await library.makeCurrent(worktree, in: folder)
-            guard wasHere, let old else { return }
-            await showCounterpart(of: old.path, in: worktree.url)
-        }
+        Task { await activate(worktree, in: folder) }
+    }
+
+    func activate(_ worktree: Worktree, in folder: LibraryFolder) async {
+        let old = document.document
+        let wasHere = old.map { library.location(of: $0.root)?.folder.id == folder.id } ?? false
+        worktrees.markUsed(worktree.url)
+        await library.makeCurrent(worktree, in: folder)
+        guard wasHere, let old else { return }
+        await showCounterpart(of: old.path, in: worktree.url)
     }
 
     private func showCounterpart(of path: String, in root: URL) async {
@@ -121,13 +128,15 @@ extension AppModel {
 
     func compare(with worktree: Worktree) {
         guard let id = document.document, let place = library.location(of: id.root)?.worktree else { return }
-        comparison = Comparison(document: id, text: document.text, place: place.displayName, worktree: worktree)
+        comparison = Comparison(
+            path: id.path, text: document.text, place: place.displayName,
+            other: worktree.url.appending(path: id.path), otherPlace: worktree.displayName)
     }
 
     // MARK: Remove and tidy up
 
     func requestRemoval(of worktree: Worktree, in folder: LibraryFolder) {
-        guard !worktree.isMain else { return }
+        guard !worktree.isMain, chat.running?.root.path != worktree.url.path else { return }
         Task {
             await document.flush()
             guard !document.unsavedDocuments.contains(where: { $0.root.path == worktree.url.path }) else {

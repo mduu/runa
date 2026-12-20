@@ -7,6 +7,8 @@ struct SidebarRowView: View {
     let row: SidebarRow
     /// Set for a worktree that Runa made.
     var mark: WorktreeMark?
+    /// Claude changed the file, and the user did not accept or commit it yet.
+    var isByClaude = false
     let toggle: () -> Void
 
     var body: some View {
@@ -116,10 +118,16 @@ struct SidebarRowView: View {
                     .accessibilityLabel("Contains changes")
             }
         case .file(_, let state):
+            if isByClaude {
+                Image(systemName: "sparkles").font(.caption2).foregroundStyle(AIAccent.outline)
+                    .help("Changed by Claude").accessibilityLabel("Changed by Claude")
+            }
             if let state {
                 Text(verbatim: state.letter)
-                    .font(.caption.monospaced().weight(.semibold))
+                    .font(.caption2.monospaced().weight(.bold))
                     .foregroundStyle(state.color)
+                    .frame(width: 16, height: 16)
+                    .background(state.color.opacity(0.14), in: RoundedRectangle(cornerRadius: 4, style: .continuous))
                     .accessibilityLabel(state.rawValue)
             }
         case .empty: EmptyView()
@@ -155,8 +163,10 @@ struct StatusBadge: View {
             if status.behind > 0 { Text(verbatim: "↓\(status.behind)") }
             if !status.markdownChanges.isEmpty {
                 Text(verbatim: "\(status.markdownChanges.count)")
-                    .padding(.horizontal, 5)
-                    .background(RunaColor.brandTint, in: Capsule())
+                    .fontWeight(.semibold)
+                    .foregroundStyle(RunaColor.brandPrimary)
+                    .padding(.horizontal, 6).padding(.vertical, 1)
+                    .background(RunaColor.brandPrimary.opacity(0.14), in: Capsule())
                     .help("Changed Markdown files")
             }
         }

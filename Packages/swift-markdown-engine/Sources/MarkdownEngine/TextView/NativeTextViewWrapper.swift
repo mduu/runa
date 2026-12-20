@@ -521,6 +521,16 @@ public struct NativeTextViewWrapper: NSViewRepresentable {
         // Sync heightBehavior across all three layers (scroll view, text view,
         // coordinator) so a runtime switch fully reconfigures.
         let heightBehaviorChanged = textView.configuration.heightBehavior != configuration.heightBehavior
+        // RUNA: the column gets narrower with the window, without a new text view.
+        if let readingWidth = configuration.readingWidth, textView.configuration.readingWidth != readingWidth {
+            textView.configuration.readingWidth = readingWidth
+            context.coordinator.configuration.readingWidth = readingWidth
+            textView.textContainer?.size = NSSize(width: readingWidth, height: .greatestFiniteMagnitude)
+            let clipWidth = nsView.contentView.bounds.width
+            textView.applyManagedFrameSize(width: clipWidth)
+            textView.centerReadingColumn(forClipWidth: clipWidth)
+            textView.recalcOverscroll(for: nsView, debugTag: "readingWidth")
+        }
         if let clamped = nsView as? ClampedScrollView {
             clamped.fitsContent = configuration.heightBehavior == .fitsContent
         }

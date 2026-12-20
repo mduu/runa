@@ -95,3 +95,66 @@ private final class ProcessBox: @unchecked Sendable {
         if let process, process.isRunning { process.terminate() }
     }
 }
+
+extension SystemProcessRunner: ProcessStreaming {
+    public func lines(
+        _ executable: URL, arguments: [String], workingDirectory: URL, removing: Set<String>, input: Data
+    ) -> AsyncThrowingStream<String, any Error> {
+        AsyncThrowingStream { continuation in
+            let box = ProcessBox()
+            continuation.onTermination = { _ in box.terminate() }
+            let reader = Thread {
+                let process = Process()
+                process.executableURL = executable
+                process.arguments = arguments
+                process.currentDirectoryURL = workingDirectory
+                process.environment = ExecutableLocator.environment.filter { !removing.contains($0.key) }
+                let (stdin, stdout, stderr) = (Pipe(), Pipe(), Pipe())
+                process.standardInput = stdin
+                process.standardOutput = stdout
+                process.standardError = stderr
+                do {
+                    guard !box.isCancelled else { throw CancellationError() }
+                    try process.run()
+                    box.set(process)
+                } catch {
+                    continuation.finish(throwing: error)
+                    return
+                }
+                let errors = PipeBuffer(pipe: stderr)
+                Self.send(input, to: stdin.fileHandleForWriting)
+                Self.readLines(of: stdout.fileHandleForReading) { continuation.yield($0) }
+                process.waitUntilExit()
+                let message = errors.finish().trimmingCharacters(in: .whitespacesAndNewlines)
+                let code = process.terminationStatus
+                continuation.finish(throwing: code == 0 ? nil : ProcessFailure(exitCode: code, message: message))
+            }
+            reader.qualityOfService = .userInitiated
+            reader.start()
+        }
+    }
+
+    /// On a thread of its own: a child that does not read yet must not block its output.
+    private static func send(_ input: Data, to handle: FileHandle) {
+        // A child that ended early must not end Runa with SIGPIPE.
+        _ = fcntl(handle.fileDescriptor, F_SETNOSIGPIPE, 1)
+        Thread.detachNewThread {
+            try? handle.write(contentsOf: input)
+            try? handle.close()
+        }
+    }
+
+    private static func readLines(of handle: FileHandle, yield: (String) -> Void) {
+        var rest = Data()
+        while true {
+            let chunk = handle.availableData
+            if chunk.isEmpty { break }
+            rest.append(chunk)
+            while let end = rest.firstIndex(of: 0x0A) {
+                yield(String(decoding: rest[rest.startIndex..<end], as: UTF8.self))
+                rest = Data(rest[rest.index(after: end)...])
+            }
+        }
+        if !rest.isEmpty { yield(String(decoding: rest, as: UTF8.self)) }
+    }
+}

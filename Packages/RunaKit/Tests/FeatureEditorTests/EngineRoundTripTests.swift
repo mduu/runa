@@ -123,6 +123,72 @@ struct EngineRoundTripTests {
         #expect(result == "---\nname: x\n---\nABBody\n")
     }
 
+    /// A writing tool replaces a part in one step, and one undo brings the text back.
+    @Test(arguments: [DocumentModel.Mode.live, .source])
+    func replacesASectionExactly(mode: DocumentModel.Mode) async throws {
+        let root = try folder()
+        defer { try? FileManager.default.removeItem(at: root) }
+        let model = DocumentModel(mode: mode, autosaveDelay: .seconds(60))
+        let window = window(for: model)
+        defer { window.close() }
+        let text = "---\nn: 1\n---\n# A\n\n- one -> two\n\n## B\n\nold\n\n# C\n"
+        let id = DocumentID(root: root, path: "a.md")
+        try Data(text.utf8).write(to: id.url)
+        await model.open(id)
+        let view = try await textView(in: window, mode: mode, showing: mode == .live ? "# A" : text)
+        view.setSelectedRange((view.string as NSString).range(of: "one"))
+        #expect(model.selection()?.text == "one")
+        view.setSelectedRange(NSRange(location: (view.string as NSString).range(of: "old").location, length: 0))
+        let section = try #require(model.selectionOrSection())
+        #expect(section.text == "## B\n\nold\n\n")
+        let new = "## B\n\n- a -> b\n- [[x|y]]\n\n| a |\n|---|\n"
+        #expect(await model.replace(section, with: new))
+        await model.flush()
+        #expect(
+            try String(contentsOf: id.url, encoding: .utf8) == text.replacingOccurrences(of: section.text, with: new))
+        #expect(await !model.replace(section, with: "x"))
+        view.undoManager?.undo()
+        await model.flush()
+        #expect(try String(contentsOf: id.url, encoding: .utf8) == text)
+        view.undoManager?.redo()
+        await model.flush()
+        #expect(
+            try String(contentsOf: id.url, encoding: .utf8) == text.replacingOccurrences(of: section.text, with: new))
+    }
+
+    /// AppKit does not report an undo. The file must still follow the screen.
+    @Test(arguments: [DocumentModel.Mode.live, .source])
+    func undoAndRedoOfTypingReachTheFile(mode: DocumentModel.Mode) async throws {
+        let root = try folder()
+        defer { try? FileManager.default.removeItem(at: root) }
+        let model = DocumentModel(mode: mode, autosaveDelay: .seconds(60))
+        let window = window(for: model)
+        defer { window.close() }
+        let id = DocumentID(root: root, path: "a.md")
+        try Data("One word\n".utf8).write(to: id.url)
+        await model.open(id)
+        let view = try await textView(in: window, mode: mode, showing: "One word")
+        view.insertText("Q", replacementRange: NSRange(location: 3, length: 0))
+        await model.flush()
+        #expect(try String(contentsOf: id.url, encoding: .utf8) == "OneQ word\n")
+        view.undoManager?.undo()
+        await model.flush()
+        #expect(try String(contentsOf: id.url, encoding: .utf8) == "One word\n")
+        view.undoManager?.redo()
+        await model.flush()
+        #expect(try String(contentsOf: id.url, encoding: .utf8) == "OneQ word\n")
+    }
+
+    private func textView(
+        in window: NSWindow, mode: DocumentModel.Mode, showing text: String
+    ) async throws -> NSTextView {
+        if mode == .live { return try await engineView(in: window, showing: text) }
+        for _ in 0..<200 where SourceEditor.currentView?.string.hasPrefix(text) != true {
+            try await Task.sleep(for: .milliseconds(20))
+        }
+        return try #require(SourceEditor.currentView)
+    }
+
     /// Opens a text, lets `change` edit it key by key and returns the file.
     private func edited(_ text: String, _ change: (NSTextView) -> Void) async throws -> String {
         let root = try folder()

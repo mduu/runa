@@ -26,6 +26,7 @@ We deviate **only with a clearly documented reason**. Every deviation is listed 
 | Brand colours beyond the system accent colour | Recognizability within the family (Sylvra, Mina). The system accent is still respected for standard controls where possible. |
 | Markdown syntax that shrinks away from the caret instead of plain text | The core of the app: a spec should read like the finished page while staying plain Markdown. |
 | Multi-hue AI gradient (the family's AI accent) | AI-written text must be recognizable at once and never be taken for the user's or the file's own. |
+| Own surfaces instead of the system materials for the window, the sidebar and the inspector (as in Sylvra) | The materials take the colour of the desktop picture. Runa looks the same on each desktop, in light and dark. |
 | Own *About Runa* window instead of the standard panel (as in Sylvra) | Room for the licence texts of bundled open-source software. |
 
 ## 3. Visual language
@@ -46,18 +47,20 @@ System accent colour (`App/Assets.xcassets/AccentColor`): `#1E6E78` light, `#1F7
 
 Rules:
 
-- **Neutrals** (window, text, separators) come from the system semantic colours; brand colours are used sparingly on top.
+- **Surfaces** are Runa's own, as in Sylvra: `surfacePrimary` (window and document, `#FBFDFD` / `#0A222A`), `surfaceSidebar` (sidebar and inspector, `#F0F6F7` / `#081B21`), `surfaceElevated` (cards, fields, panels, `#FFFFFF` / `#13323A`) and `hairline` (frames, `#D5E3E5` / `#234B54`). The system materials take the colour of the desktop picture, so the same window looked brown on one Mac and grey on the next.
+- **Text** comes from the system semantic colours; brand colours are used sparingly on top.
 - **Ember is rare**: at most one ember element in view that asks for a decision.
 - **Git state colours** are muted, never neon: modified (amber), new (green), deleted (red), conflicted (red, stronger). Colour is never the only signal: each state also has a letter or symbol (§5).
 - **Diff colours** in the commit sheet: low-saturation green and red backgrounds.
-- **AI accent**: the family's subtle multi-hue gradient (violet → indigo → teal, as in Sylvra), reserved **exclusively** for what Claude wrote: proposals, chat answers, parts of a document changed by an order and not yet committed. The field the user writes an order into carries the family's user accent (green → turquoise).
+- **AI accent**: the family's subtle multi-hue gradient (violet → indigo → teal, as in Sylvra), reserved **exclusively** for what Claude wrote: proposals, chat answers, files changed by an order and not yet committed. It is a thin frame in the gradient around a light tint (`claudeCard`), and the fill of the one ✦ button in the toolbar.
+- **User accent** (green `#2BB673` / `#5ED89A` → turquoise `#17A2B8` / `#4CC9D9`, as in Sylvra): what the user writes. Messages to Claude (`userCard`), the fields for them and the commit message (`userField`, stronger with the focus). Together, the two accents show at a glance who said what. Search, filter and name fields stay plain.
 - **Worktree marks**: the main working copy is plain; a linked worktree has a small branch symbol; one made by Runa a quiet tint, so it is clear which ones will tidy themselves away.
 - Every text colour reaches at least **4.5:1** on its background, in light and dark.
 - All tokens live in `DesignSystem`. Feature code never uses hard-coded colours.
 
 ### 3.2 Appearance
 
-- **Auto / Light / Dark**: follows the system by default; can be overridden in the settings.
+- **Auto / Light / Dark**: follows the system by default; can be overridden in the settings and in the *View* menu.
 - Both appearances are designed with equal care. Diagrams are rendered for the appearance they are shown in.
 
 ### 3.3 Typography and iconography
@@ -87,7 +90,7 @@ Examples:
 A two-column `NavigationSplitView` with an optional inspector and a bottom terminal panel.
 
 Toolbar:
-`[Sidebar] [‹ ›] file.md   [Live | Source] [Lock]   [✦ Claude ▾] [>_]   [Commit 3] [Pull ↓2] [Push ↑1]  [◎ usage] [activity] [Inspector]`
+`[Sidebar] [‹ ›] file.md   [Live | Source] [Lock]   [Commit 3] [Pull ↓2] [Push ↑1]   [◎ usage] [✦ ▾] [>_] [Inspector]`
 
 - **Left — where you are**: sidebar toggle, back and forward.
 - **Above the document — what you read and where**: repository, worktree and path as a breadcrumb bar. Each part is a menu of its siblings; the worktree part is the switcher (§14) and shows the branch.
@@ -123,7 +126,7 @@ flowchart LR
 - **Expanding a worktree** shows its tree. Only the current worktree is expanded by default.
 - **File tree** below it: folders and Markdown files; `README.md`, `AGENTS.md` and `CLAUDE.md` of a level sort first, then folders, then files by name.
 - **State marks** at the right edge of a row: `M` modified, `A` new, `D` deleted, `!` conflicted, in the git state colours. A folder shows a dot when something inside changed.
-- **Filter field** at the foot: narrows all trees to matching names while it has text.
+- **Filter field** at the top: narrows all trees to matching names while it has text.
 - **Add Folder…** as a `+` at the foot and in the File menu; folders can also be dragged in from Finder.
 - **Context menu** on a file: Open in New Window, Rename, Move to Trash, Reveal in Finder, Copy Path (relative / as `@path` / absolute), Open in Terminal. On a worktree row: Make Current, New File, New Folder, Commit…, Pull, Push, New Terminal Tab Here, Open in Claude Code, Reveal in Finder, Remove Worktree…. On a repository row: New Worktree…, Where Changes Go ▸ (Ask / Always a Worktree / Always Here), Reveal in Finder, Remove from Runa.
 - **Reordering** the folders by dragging.
@@ -135,7 +138,7 @@ flowchart LR
 - **Source** (toolbar switch, ⌘/): the plain text, monospaced. The caret keeps its place when switching.
 - **Lock** (toolbar, ⌥⌘L): read-only; the caret is hidden, selection and copy still work. A locked document says so in the toolbar, nowhere else.
 - **Saving is silent.** No "edited" dot to worry about, no dialog on close. The git mark in the sidebar shows that the file differs from the last commit.
-- **Banners** sit above the text, in `brandTint` with an ember edge, one at a time:
+- **Banners** sit above the text as cards with an ember frame, one at a time:
   - *Changed on disk while you were editing* — `Show Changes` · `Keep Mine` · `Take Theirs`
   - *Deleted on disk* — `Save Again` · `Close`
   - *Not UTF-8, opened read-only*
@@ -258,23 +261,24 @@ Everything Claude wrote carries the AI accent; everything the user tells Claude 
 ### 15.1 Writing tools
 
 - Select text (or put the caret into a section) and press ⌘J, use the `✦ Claude` menu, or the context menu: *Rephrase*, *Shorter*, *Clearer*, *Fix Spelling and Grammar*, *Translate to German / English*, *Ask Claude…* (a one-line field for a free instruction).
-- **The proposal appears in place**: the original struck through quietly, the new text below or beside it in the AI accent, streaming in. A small bar offers `Accept` (⏎) · `Dismiss` (Esc) · `Try Again` · `Refine…`.
+- **The proposal appears in a panel** at the bottom of the document: the original struck through quietly, the new text below it in the AI accent, streaming in. A small bar offers `Accept` (⌘⏎) · `Dismiss` (Esc) · `Try Again` · `Refine…`.
 - Nothing is in the file until `Accept`. Accepting is one undo step.
 - In a locked document the tools are off.
 
 ### 15.2 Chat and orders
 
-- **In the inspector**, as a tab beside *Outline* (⌥⌘J). On top: the repository and worktree it works in. Below: the conversation; at the bottom the field (user accent) with model and language as small menus.
-- **What it knows** is shown as chips above the field and can be removed: the open document, the selection, further documents dragged in from the sidebar.
+- **In the inspector**, as a tab beside *Outline* (⌥⌘J, or a click on ✦ in the toolbar; its arrow has the writing tools and *Open in Claude Code*). The tabs are the family's `SectionTabBar`. On top: the repository and worktree it works in. Below: the conversation; at the bottom the field (user accent) with model and language as small menus.
+- **What it knows** is shown as chips above the field and can be removed: the open document, and the selection that the user adds with `+`.
 - **A question** is answered in the chat. File names and headings in the answer are links.
+- **Question or Order** is a switch below the field. Runa does not guess: a question cannot change a file.
 - **An order** makes Claude change files. Above the field, the place of the change is shown before sending (§14). While it runs: what Claude is doing in a line (*reading `architecture.md`*, *writing `specs/export.md`*), and `Stop`.
-- **When it is done**: a summary card in the chat lists the changed and new files; a click opens one. In the document, the parts Claude changed carry a thin AI-accent bar in the margin until they are committed. The card offers `Review Changes` (the commit sheet, these files ticked), `Undo This Order` and, in a new worktree, `Discard Worktree`.
+- **When it is done**: a summary card in the chat lists the changed and new files; a click opens one. The file carries ✦ in the sidebar and a card above the document (`Show Changes`, `Accept`) until it is accepted or committed. The card offers `Review Changes` (the commit sheet, these files ticked), `Undo This Order` and, in a new worktree, `Discard Worktree`.
 - **Claude never commits.** The way on is the user's: review, commit, push.
-- **Usage**: the rings in the toolbar show the 5-hour window and the week; hovering gives the numbers.
+- **Usage**: the rings in the toolbar show what is left of the 5-hour window (outside) and of the week, in the AI colours, in ember at 20 % or less; hovering gives the numbers. They appear after the first run: Runa does not ask Claude only for them.
 
 ### 15.3 In other places
 
-- **Commit sheet**: `✦ Draft` beside the message field writes a message from the ticked changes; it stays editable and is marked until edited.
+- **Commit sheet**: ✦ *Draft* beside the message field writes a message from the ticked changes; it stays editable and is marked until edited.
 - **Bigger jobs**: *Open in Claude Code* (Claude menu, worktree context menu) opens a terminal tab with `claude` in the current worktree.
 
 ## 16. Terminal

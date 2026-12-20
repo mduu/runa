@@ -1,3 +1,5 @@
+import DesignSystem
+import FeatureClaude
 import FeatureEditor
 import FeatureGit
 import SwiftUI
@@ -29,13 +31,8 @@ struct RootToolbar: ToolbarContent {
         }
         ToolbarItemGroup { gitButtons }
         ToolbarItemGroup {
-            Menu("Claude Code", systemImage: "sparkles") {
-                Button("Open in Claude Code") { openClaude(withDocument: false) }
-                Button("Open in Claude Code with This Document") { openClaude(withDocument: true) }
-                    .disabled(model.document.document == nil)
-            }
-            .disabled(model.currentRoot == nil)
-            .help("Start Claude Code in a terminal tab")
+            if let usage = model.chat.usage { UsageRingsView(usage: usage) }
+            ClaudeToolbarButton(model: model)
             Button("Terminal", systemImage: "terminal") { model.terminal.toggle() }.help("Terminal (⌃`)")
             Button("Outline", systemImage: "sidebar.right") { model.isInspectorPresented.toggle() }
                 .help("Outline (⌥⌘0)")
@@ -71,6 +68,45 @@ struct RootToolbar: ToolbarContent {
             }
         }
     }
+}
+
+/// The button in the AI colours: a click opens the chat, the arrow the menu.
+private struct ClaudeToolbarButton: View {
+    let model: AppModel
+
+    var body: some View {
+        HStack(spacing: 0) {
+            if model.chat.isInstalled {
+                Button("Chat with Claude", systemImage: "sparkles") { model.showChat() }
+                    .buttonStyle(.plain).labelStyle(.iconOnly)
+                    .font(.system(size: 14, weight: .bold)).frame(width: 34, height: 26)
+                    .contentShape(Rectangle())
+                    .help("Chat with Claude (⌥⌘J)")
+                Rectangle().fill(.white.opacity(0.45)).frame(width: 1, height: 14)
+            }
+            Menu {
+                if model.chat.isInstalled {
+                    Button("Ask Claude About the Text… (⌘J)") { model.askClaude() }.disabled(!canWrite)
+                    Divider()
+                }
+                Button("Open in Claude Code") { openClaude(withDocument: false) }
+                Button("Open in Claude Code with This Document") { openClaude(withDocument: true) }
+                    .disabled(model.document.document == nil)
+            } label: {
+                Image(systemName: "chevron.down").font(.system(size: 10, weight: .bold)).foregroundStyle(.white)
+                    .frame(width: 22, height: 26).contentShape(Rectangle())
+            }
+            .menuStyle(.button).buttonStyle(.plain).menuIndicator(.hidden)
+            .help("Writing tools and Claude Code")
+        }
+        .foregroundStyle(.white)
+        .background(AIAccent.prominentFill, in: Capsule())
+        .overlay { Capsule().strokeBorder(.white.opacity(0.18)) }
+        .opacity(model.currentRoot == nil ? 0.5 : 1)
+        .disabled(model.currentRoot == nil)
+    }
+
+    private var canWrite: Bool { model.document.document != nil && !model.document.isReadOnly }
 
     private func openClaude(withDocument: Bool) {
         guard let root = model.currentRoot else { return }

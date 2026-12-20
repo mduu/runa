@@ -28,6 +28,9 @@ public final class LibraryModel {
     /// Paths that changed on disk (for the open document).
     @ObservationIgnored public var onDiskChange: (([String]) -> Void)?
 
+    /// The paths that git reports as changed, after each look at a working copy.
+    @ObservationIgnored public var onStatus: ((URL, Set<String>) -> Void)?
+
     @ObservationIgnored private let lister: any MarkdownListing
     @ObservationIgnored private let worktreeLister: any WorktreeListing
     @ObservationIgnored private let statusProvider: any RepositoryStatusProviding
@@ -206,6 +209,7 @@ public final class LibraryModel {
         let state = RootState(paths: await paths, status: await status)
         // Equal states are not assigned: the sidebar would redraw for nothing.
         if roots[root.path] != state { roots[root.path] = state }
+        if let status = state.status { onStatus?(root, Set(status.changes.map(\.path))) }
     }
 
     /// The current worktree, and the others that are expanded.

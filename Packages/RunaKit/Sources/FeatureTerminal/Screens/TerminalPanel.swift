@@ -27,7 +27,7 @@ public struct TerminalPanel<Accessory: View>: View {
                 newTab: { model.openTab() },
                 actions: headerActions
             )
-            .background(.bar)
+            .background(RunaColor.surfaceSidebar)
             Divider()
             if let session = model.selectedSession, let store = model.host as? TerminalViewStore {
                 TerminalHostView(view: store.view(for: session, in: model))

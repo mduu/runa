@@ -15,7 +15,7 @@ struct RootScreen: View {
     @Environment(\.openWindow) private var openWindow
     @AppStorage(AppSettings.fontSize) private var fontSize = AppSettings.defaultFontSize
     @AppStorage(AppSettings.columnWidth) private var columnWidth = AppSettings.defaultColumnWidth
-    @AppStorage("terminal.height") private var terminalHeight = 260.0
+    @AppStorage("terminal.height") private var terminalHeight = 360.0
 
     var body: some View {
         NavigationSplitView {
@@ -31,9 +31,11 @@ struct RootScreen: View {
             .frame(minWidth: 420)
         }
         .inspector(isPresented: $model.isInspectorPresented) {
-            OutlineView(items: Outline.items(in: model.document.text)) { model.document.scroll(to: $0.range) }
-                .inspectorColumnWidth(min: 180, ideal: 240, max: 400)
+            InspectorPanel(model: model).inspectorColumnWidth(min: 220, ideal: 300, max: 520)
         }
+        .containerBackground(RunaColor.surfacePrimary, for: .window)
+        .toolbarBackground(RunaColor.surfacePrimary, for: .windowToolbar)
+        .toolbarBackgroundVisibility(.visible, for: .windowToolbar)
         .navigationTitle(model.document.document?.name ?? "Runa")
         .navigationSubtitle(model.locationTitle)
         .toolbar { RootToolbar(model: model) }
@@ -42,7 +44,11 @@ struct RootScreen: View {
             Task { for url in urls { await model.open(url) } }
             return true
         }
-        .sheet(item: $model.commitRoot) { CommitSheet(root: $0.url, model: model.git) }
+        .sheet(item: $model.commitRoot) { request in
+            CommitSheet(
+                root: request.url, model: model.git, only: request.only,
+                draft: model.chat.isInstalled ? { try await model.commitDraft(for: $0) } : nil)
+        }
         .sheet(item: $model.fileRequest) { request in
             FileNameSheet(request: request) { name in await model.finish(request, name: name) }
         }
@@ -76,6 +82,7 @@ struct RootScreen: View {
         } else {
             LibrarySidebar(
                 model: model.library, openDocument: model.document.document, marks: model.worktrees.marks,
+                isByClaude: { model.chat.isMarked($0.path, in: $0.root) },
                 actions: LibraryActions(
                     open: { id in Task { await model.show(id) } },
                     makeCurrent: { model.switchWorktree($0, in: $1) },
@@ -95,11 +102,14 @@ struct RootScreen: View {
                 BreadcrumbBar(model: model, document: document)
                 Divider()
                 if model.currentStatus?.operation != nil { operationBanner(document.root) }
+                ClaudeChangeBar(model: model, document: document)
                 DocumentScreen(
                     model: model.document,
                     appearance: EditorAppearance(fontSize: fontSize, columnWidth: columnWidth),
-                    openLink: { model.openLink($0) }, blockOverlay: diagram)
+                    openLink: { model.openLink($0) },
+                    askClaude: model.chat.isInstalled ? { model.askClaude() } : nil, blockOverlay: diagram)
             }
+            .modifier(ClaudeOverlays(model: model))
         } else if model.library.folders.isEmpty {
             ContentUnavailableView {
                 Label("Read and edit the Markdown of your repositories", systemImage: "doc.text.magnifyingglass")

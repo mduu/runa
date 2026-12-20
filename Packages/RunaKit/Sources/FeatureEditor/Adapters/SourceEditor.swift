@@ -39,7 +39,7 @@ struct SourceEditor: NSViewRepresentable {
         let coordinator = context.coordinator
         coordinator.edit = edit
         view.isEditable = isEditable
-        let side = max(24, (scrollView.contentSize.width - appearance.columnWidth) / 2)
+        let side = max(28, (scrollView.contentSize.width - appearance.columnWidth) / 2)
         if view.textContainerInset.width != side { view.textContainerInset = NSSize(width: side, height: 24) }
         if view.string != text {
             let selection = view.selectedRange()

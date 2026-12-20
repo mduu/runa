@@ -1,4 +1,5 @@
 import AppKit
+import FeatureClaude
 import FeatureDiagrams
 import FeatureEditor
 import FeatureGit
@@ -19,26 +20,37 @@ final class AppModel {
     let git: GitModel
     let terminal: TerminalModel
     let worktrees = WorktreesModel()
+    let chat = ChatModel()
+    let proposals = ProposalModel()
     let search = SearchModel()
     let diagrams = MermaidRenderer()
 
     var isQuickOpenPresented = false
     var isWorktreePickerPresented = false
     var isInspectorPresented = false
+    var inspectorTab = InspectorTab.outline
     var commitRoot: CommitRoot?
     var fileRequest: FileRequest?
     var newWorktree: NewWorktree?
     var removal: WorktreesModel.Removal?
     var comparison: Comparison?
+    var draft = ChatDraft()
+    var orderChoice: ChangeTarget?
+    var orderQuestion: OrderQuestion?
+    var isPreparingOrder = false
+    var preferences: [String: ChangeTargetPreference]
+    var defaultBranches: [String: String] = [:]
     var errorMessage: String?
 
-    private(set) var recent: [DocumentID] = []
-    private var history: [DocumentID] = []
+    fileprivate(set) var recent: [DocumentID] = []
+    fileprivate var history: [DocumentID] = []
     private var historyIndex = -1
-    @ObservationIgnored private let defaults: UserDefaults
+    @ObservationIgnored let defaults: UserDefaults
 
     struct CommitRoot: Identifiable {
         let url: URL
+        /// The files to tick, `nil` for every Markdown file.
+        var only: Set<String>?
         var id: String { url.path }
     }
 
@@ -57,6 +69,7 @@ final class AppModel {
 
     init(defaults: UserDefaults = .standard) {
         self.defaults = defaults
+        preferences = Self.loadPreferences(defaults)
         let service = GitService()
         library = LibraryModel(worktreeLister: GitWorktreeLister(), statusProvider: service)
         document = DocumentModel(mode: defaults.bool(forKey: AppSettings.openInSource) ? .source : .live)
@@ -78,6 +91,7 @@ final class AppModel {
             self?.tidyWorktrees(isRequested: true)
         }
         wireWorktrees()
+        wireClaude()
         search.documents = { [weak self] in self?.library.allDocuments ?? [] }
     }
 
@@ -99,11 +113,17 @@ final class AppModel {
         let views: [String: () -> Void] = [
             "source": { self.document.mode = .source },
             "outline": { self.isInspectorPresented = true },
+            "claude": { self.showChat() },
+            "order": {
+                self.draft.task = .order
+                self.showChat()
+            },
+            "writing-tools": { self.askClaude() },
             "terminal": { self.terminal.show() },
             "quickopen": { self.isQuickOpenPresented = true },
             "find": { self.document.isFindPresented = true },
             "search": { self.search.isPresented = true },
-            "commit": { self.commitRoot = self.currentRoot.map(CommitRoot.init(url:)) },
+            "commit": { self.commitRoot = self.currentRoot.map { CommitRoot(url: $0) } },
             "worktrees": { self.isWorktreePickerPresented = true },
             "new-worktree": { self.requestNewWorktree() },
             "remove-worktree": {
@@ -203,8 +223,14 @@ final class AppModel {
         if let id = library.document(at: url) { await show(id) }
     }
 
-    func openLink(_ target: String) {
-        guard let current = document.document else { return }
+    func showChat() {
+        inspectorTab = .claude
+        isInspectorPresented = true
+    }
+
+    /// `root`: the folder of a link in the chat. Without it, the link is in the open document.
+    func openLink(_ target: String, root: URL? = nil) {
+        guard let current = root.map({ DocumentID(root: $0, path: "README.md") }) ?? document.document else { return }
         switch MarkdownLink.resolve(target, from: current) {
         case .heading(let anchor): document.scroll(toAnchor: anchor)
         case .external(let url): NSWorkspace.shared.open(url)
@@ -239,9 +265,11 @@ final class AppModel {
         history.removeAll { $0 != current && !FileManager.default.fileExists(atPath: $0.root.path) }
         historyIndex = current.flatMap { history.lastIndex(of: $0) } ?? history.count - 1
     }
+}
 
-    // MARK: Files
+// MARK: Files
 
+extension AppModel {
     func chooseFolder() {
         let panel = NSOpenPanel()
         panel.canChooseFiles = false

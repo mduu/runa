@@ -16,7 +16,7 @@ Status: ✅ done · 🚧 in progress · ⏳ open
 | M6 | Git: status in the tree and per worktree, commit sheet with the changes, pull with rebase, push, activity indicator, errors, rebase in progress | ✅ |
 | M7 | Worktrees: the current worktree and switching, the same file in another worktree, creating worktrees in Runa's folder, where a change goes (policy as a tested table), registry and automatic cleanup, removing on a click. *The question when in doubt and the setting per repository come with the orders in M9.* | ✅ |
 | M8 | Terminal: panel with tabs (SwiftTerm, setup from Sylvra), starts in the current worktree, clickable Markdown paths, *Open in Claude Code*, external terminal *Done: all but clickable Markdown paths.* | 🚧 |
-| M9 | Claude: provider for the local CLI (from Sylvra), writing tools with proposals in place, chat with questions and orders, AI accent on changed parts, undo of an order, commit message draft, usage rings | ⏳ |
+| M9 | Claude: provider for the local CLI (from Sylvra), writing tools with proposals in place, chat with questions and orders, AI accent on changed parts, undo of an order, commit message draft, usage rings  *Open: marks on the changed parts inside a document.* | 🚧 |
 | M10 | Files: new file and folder, rename, move, Trash; Reveal in Finder, Copy Path; `open -a Runa <file>` *Done: new file, rename, Trash, Reveal in Finder, Copy Path, `open -a Runa`. Open: new folder, move.* | 🚧 |
 | M11 | Polish and release: app icon, colours, animations, settings, performance targets, About with acknowledgements, Developer ID release, self-update, README screenshots *Done: app icon, settings, About.* | 🚧 |
 
@@ -125,3 +125,19 @@ Claude Code CLI (M1c, 2026-12-20, version 2.1.353, short runs with the smallest 
 - **Consequence**: an order cannot change skills in `.claude/`. The CLI protects that folder. Such changes belong in the terminal.
 - **Pre-images: from the tool events.** Each result of `Edit` and `Write` has `originalFile`, the text from before. It is `null` for a new file.
 - **Streaming: works.** Text deltas, tool calls and the limits (`rate_limit_event`) arrive while the run continues. The 5-hour window is not in each report.
+
+Claude (M9, 2026-12-20):
+
+- **Question or Order is a switch.** Runa does not guess the kind of a message from its text.
+- **The kind of a message stands in the message**, not in the system prompt. The CLI keeps the first system prompt for the whole session, so an order after a question was refused.
+- **Own copies for the undo**: before an order, Runa copies the worktree's Markdown files into its own folder. The text that the CLI reports has only LF, so it cannot bring back a file with CRLF. A file that changed after the order stays as it is.
+- **A proposal shows in a panel**, not between the lines: the editor engine has no place for it.
+- **Claude's mark is on the file**, not on the changed lines. The engine does not report where a line is on the screen.
+- **The usage rings appear after the first run.** Sylvra asks with a small call at launch. In Runa, text goes to a model only after a click.
+- **An order on the default branch goes to a new worktree.** Runa cannot know that it will touch only the open document. The user can choose *Here* before sending.
+
+Look (2026-12-20, product owner: "as beautiful as Sylvra", with the AI and user colours):
+
+- **Own surfaces** in fjord tones for light and dark, instead of the system materials.
+- **From Sylvra**: frames in the AI and user accents, the tab bar of the inspector, the split ✦ button, the filter at the top of the sidebar, settings in panes, Markdown in chat answers. Not taken: the handles at the edges of the columns. Runa has the system's buttons for both.
+- **Undo reaches the file**: on macOS 27.3, AppKit does not report undo and redo to the app. Runa now passes them on. Before, the file kept the text from before the undo until the next key press.

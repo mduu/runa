@@ -20,10 +20,16 @@ public struct BannerView<Actions: View>: View {
             actions
         }
         .font(.callout)
-        .padding(.horizontal, 14)
+        .padding(.leading, 14)
+        .padding(.trailing, 8)
         .padding(.vertical, 8)
-        .background(RunaColor.brandTint)
-        .overlay(alignment: .leading) { RunaColor.accentEmber.frame(width: 3) }
+        .background(RunaColor.surfaceElevated, in: RoundedRectangle(cornerRadius: 12, style: .continuous))
+        .overlay {
+            RoundedRectangle(cornerRadius: 12, style: .continuous)
+                .strokeBorder(RunaColor.accentEmber.opacity(0.7))
+        }
+        .padding(.horizontal, 12)
+        .padding(.vertical, 6)
     }
 }
 

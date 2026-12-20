@@ -104,8 +104,8 @@ struct WorktreeSheets: ViewModifier {
             }
             .sheet(item: $model.comparison) { comparison in
                 CompareSheet(
-                    path: comparison.document.path, text: comparison.text, place: comparison.place,
-                    other: comparison.other, otherPlace: comparison.worktree.displayName)
+                    path: comparison.path, text: comparison.text, place: comparison.place,
+                    other: comparison.other, otherPlace: comparison.otherPlace)
             }
             .alert(
                 "Worktree",

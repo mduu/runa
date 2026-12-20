@@ -1,3 +1,4 @@
+import DesignSystem
 import SwiftUI
 
 /// Find and replace for the live preview. The engine searches its own text.
@@ -43,7 +44,7 @@ struct FindBar: View {
         .controlSize(.small)
         .padding(.horizontal, 12)
         .padding(.vertical, 6)
-        .background(.bar)
+        .background(RunaColor.surfaceSidebar)
         .onAppear { isFocused = true }
         .onDisappear { EditorServices.post(EditorServices.bus.findClearHighlights) }
         .onChange(of: query) {

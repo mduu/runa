@@ -7,16 +7,19 @@ public struct DocumentScreen<BlockOverlay: View>: View {
     @Bindable private var model: DocumentModel
     private let appearance: EditorAppearance
     private let openLink: (String) -> Void
+    private let askClaude: (() -> Void)?
     private let blockOverlay: (CodeBlock) -> BlockOverlay
     @State private var showsChanges = false
 
     public init(
         model: DocumentModel, appearance: EditorAppearance, openLink: @escaping (String) -> Void,
+        askClaude: (() -> Void)? = nil,
         @ViewBuilder blockOverlay: @escaping (CodeBlock) -> BlockOverlay
     ) {
         self.model = model
         self.appearance = appearance
         self.openLink = openLink
+        self.askClaude = askClaude
         self.blockOverlay = blockOverlay
     }
 
@@ -30,7 +33,8 @@ public struct DocumentScreen<BlockOverlay: View>: View {
                 editor(document).id(document)
             }
         }
-        .background(Color(nsColor: .textBackgroundColor))
+        .background(RunaColor.surfacePrimary)
+        .reportsUndo()
         .sheet(isPresented: $showsChanges) { changes }
     }
 
@@ -43,7 +47,7 @@ public struct DocumentScreen<BlockOverlay: View>: View {
                 scrollRequest: model.scrollRequest, initialOffset: model.scrollOffsets[document.url.path],
                 editBody: { model.editBody($0, of: document) },
                 persistOffset: { model.scrollOffsets[document.url.path] = $0 }, openLink: openLink,
-                blockOverlay: blockOverlay)
+                askClaude: askClaude, blockOverlay: blockOverlay)
         case .source:
             SourceEditor(
                 text: model.text, isEditable: !model.isReadOnly, appearance: appearance,

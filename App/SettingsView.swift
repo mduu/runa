@@ -1,9 +1,12 @@
+import FeatureClaude
 import FeatureTerminal
 import FeatureWorktrees
 import SwiftUI
 
 struct SettingsView: View {
     let worktrees: WorktreesModel
+    @AppStorage(AppSettings.claudeModel) private var claudeModel = ClaudeModels.standard
+    @AppStorage(AppSettings.claudeLanguage) private var claudeLanguage = ""
     @AppStorage(AppSettings.appearance) private var appearance = AppearanceSetting.auto
     @AppStorage(AppSettings.openInSource) private var openInSource = false
     @AppStorage(AppSettings.openLocked) private var openLocked = false
@@ -13,39 +16,68 @@ struct SettingsView: View {
     @AppStorage(TerminalPreferences.leftOptionIsMetaKey) private var leftOptionIsMeta = false
 
     var body: some View {
-        Form {
-            Section("General") {
-                Picker("Appearance", selection: $appearance) {
-                    ForEach(AppearanceSetting.allCases) { Text($0.title).tag($0) }
-                }
-                Picker("Runa starts in", selection: $openInSource) {
-                    Text("Live Preview").tag(false)
-                    Text("Source").tag(true)
-                }
-                Toggle("Open documents locked", isOn: $openLocked)
-            }
-            Section("Text") {
-                LabeledContent("Size") { Stepper("\(Int(fontSize)) pt", value: $fontSize, in: AppSettings.fontSizes) }
-                LabeledContent("Column width") {
-                    Stepper("\(Int(columnWidth)) pt", value: $columnWidth, in: 480...1200, step: 40)
-                }
-            }
-            Section("Terminal") {
-                LabeledContent("Size") {
-                    Stepper("\(Int(terminalFontSize)) pt", value: $terminalFontSize, in: TerminalPreferences.fontSizes)
-                }
-                Toggle("Use the left Option key as Meta", isOn: $leftOptionIsMeta)
-            }
-            Section("Runa's Worktrees") {
-                WorktreeRecordsView(records: worktrees.records, isWorking: worktrees.isWorking) {
-                    Task { await worktrees.cleanUp(isRequested: true) }
-                }
+        TabView {
+            Tab("General", systemImage: "gearshape") { pane { general } }
+            Tab("Text", systemImage: "textformat") { pane { text } }
+            Tab("Claude", systemImage: "sparkles") { pane { claude } }
+            Tab("Worktrees", systemImage: "arrow.triangle.branch") { pane { worktreeList } }
+            Tab("Terminal", systemImage: "terminal") { pane { terminal } }
+        }
+        .frame(width: 520, height: 360)
+        .onChange(of: appearance) { _, value in value.apply() }
+    }
+
+    private func pane(@ViewBuilder _ content: () -> some View) -> some View {
+        Form { content() }.formStyle(.grouped)
+    }
+
+    @ViewBuilder private var general: some View {
+        Picker("Appearance", selection: $appearance) {
+            ForEach(AppearanceSetting.allCases) { Text($0.title).tag($0) }
+        }
+        .pickerStyle(.segmented)
+        Picker("Runa starts in", selection: $openInSource) {
+            Text("Live Preview").tag(false)
+            Text("Source").tag(true)
+        }
+        Toggle("Open documents locked", isOn: $openLocked)
+    }
+
+    @ViewBuilder private var text: some View {
+        LabeledContent("Size") { Stepper("\(Int(fontSize)) pt", value: $fontSize, in: AppSettings.fontSizes) }
+        LabeledContent("Column width") {
+            Stepper("\(Int(columnWidth)) pt", value: $columnWidth, in: 480...1200, step: 40)
+        }
+    }
+
+    @ViewBuilder private var claude: some View {
+        Picker("Model", selection: $claudeModel) {
+            ForEach(ClaudeModels.all, id: \.self) { Text(verbatim: $0.capitalized).tag($0) }
+        }
+        Picker("Answers in", selection: $claudeLanguage) {
+            Text("The language of the message").tag("")
+            Text("English").tag("English")
+            Text("German").tag("German")
+        }
+        Section {
+            Text("Runa uses your local Claude Code with its own login. An order can change Markdown files only.")
+                .foregroundStyle(.secondary)
+        }
+    }
+
+    private var worktreeList: some View {
+        Section("Made by Runa") {
+            WorktreeRecordsView(records: worktrees.records, isWorking: worktrees.isWorking) {
+                Task { await worktrees.cleanUp(isRequested: true) }
             }
         }
-        .formStyle(.grouped)
-        .frame(width: 460)
-        .fixedSize(horizontal: false, vertical: true)
-        .onChange(of: appearance) { _, value in value.apply() }
+    }
+
+    @ViewBuilder private var terminal: some View {
+        LabeledContent("Size") {
+            Stepper("\(Int(terminalFontSize)) pt", value: $terminalFontSize, in: TerminalPreferences.fontSizes)
+        }
+        Toggle("Use the left Option key as Meta", isOn: $leftOptionIsMeta)
     }
 }
 

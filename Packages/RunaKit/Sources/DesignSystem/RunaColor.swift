@@ -10,12 +10,26 @@ public enum RunaColor {
     /// The one thing that needs attention.
     public static let accentEmber = Color(nsColor: RunaNSColor.accentEmber)
 
+    // MARK: Surfaces
+
+    /// The document and the window.
+    public static let surfacePrimary = Color(nsColor: RunaNSColor.surfacePrimary)
+    /// Sidebar and inspector.
+    public static let surfaceSidebar = dynamic(light: 0xF0F6F7, dark: 0x081B21)
+    /// Cards, fields and panels on a surface.
+    public static let surfaceElevated = dynamic(light: 0xFFFFFF, dark: 0x13323A)
+    /// The frame of a card.
+    public static let hairline = dynamic(light: 0xD5E3E5, dark: 0x234B54)
+
     public static let gitModified = dynamic(light: 0x8A5A00, dark: 0xE0B35A)
     public static let gitAdded = dynamic(light: 0x2F7A4B, dark: 0x7CC796)
     public static let gitDeleted = dynamic(light: 0xA8403A, dark: 0xE58B85)
 
     public static let diffAdded = dynamic(light: 0xE3F3E7, dark: 0x17301F)
     public static let diffRemoved = dynamic(light: 0xF9E6E4, dark: 0x3A1D1B)
+
+    public static let userAccentStart = dynamic(light: 0x2BB673, dark: 0x5ED89A)
+    public static let userAccentEnd = dynamic(light: 0x17A2B8, dark: 0x4CC9D9)
 
     public static let terminalBackground = dynamic(light: 0x0C2327, dark: 0x07171A)
     public static let terminalForeground = dynamic(light: 0xE2F1F2, dark: 0xD5E6E8)
@@ -31,8 +45,9 @@ public enum RunaNSColor {
     public static let brandPrimary = dynamic(light: 0x1E6E78, dark: 0x7CCAD1)
     public static let brandTint = dynamic(light: 0xE2F1F2, dark: 0x12343A)
     public static let accentEmber = dynamic(light: 0xA8500E, dark: 0xF2B36B)
-    public static let codeBackgroundLight = NSColor(hex: 0xF1F5F5)
-    public static let codeBackgroundDark = NSColor(hex: 0x1B2426)
+    public static let surfacePrimary = dynamic(light: 0xFBFDFD, dark: 0x0A222A)
+    public static let codeBackgroundLight = NSColor(hex: 0xEDF4F5)
+    public static let codeBackgroundDark = NSColor(hex: 0x13323A)
     public static let findMatch = dynamic(light: 0xBFE3E6, dark: 0x1B4F57)
     public static let findCurrentMatch = dynamic(light: 0xF2B36B, dark: 0xA8500E)
 

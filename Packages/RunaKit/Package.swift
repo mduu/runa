@@ -12,6 +12,7 @@ let featureSlices = [
     "FeatureSearch",
     "FeatureGit",
     "FeatureWorktrees",
+    "FeatureClaude",
     "FeatureTerminal",
 ]
 

@@ -10,6 +10,9 @@ enum AppSettings {
     static let fontSize = "editor.fontSize"
     static let columnWidth = "editor.columnWidth"
     static let lastDocument = "window.lastDocument"
+    static let claudeModel = "claude.model"
+    static let claudeLanguage = "claude.language"
+    static let changeTargets = "worktrees.changeTargets"
     static let recentDocuments = "recentDocuments"
 
     static let defaultFontSize = 15.0

@@ -10,6 +10,7 @@ Version 0.16.0 changes text that the user did not change. This breaks product ru
 | `TextView/Coordinator/NativeTextViewCoordinator+TextDelegate.swift` | Typed text goes in as typed. Only Return and Tab in a list or quote keep their helper. | `->` became an arrow, `[[` got a closing pair, Return in a table inserted `<br>`. |
 | `TextView/NativeTextView/NativeTextView+PasteHandling.swift` | Pasted text goes in unchanged. Only its line endings become LF. | Indents, empty lines and bullets were changed. |
 | `TextView/Coordinator/NativeTextViewCoordinator+TextDelegate.swift` | Each link click goes to `onLinkClick`. | The engine opened each URL, also `file:` and custom schemes. |
+| `TextView/NativeTextViewWrapper.swift` | A new `readingWidth` changes the column at once. | The engine set the width only once. In a narrow window, the text touched the edge. |
 | `TextView/NativeTextViewWrapper.swift` | No automatic data detection. | It made links from plain text. |
 
 ## Upstream

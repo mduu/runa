@@ -107,9 +107,7 @@ public struct QuickOpenView: View {
             .fixedSize(horizontal: false, vertical: shown.count < 8)
         }
         .frame(width: 620)
-        .background(.regularMaterial, in: RoundedRectangle(cornerRadius: 12))
-        .overlay(RoundedRectangle(cornerRadius: 12).strokeBorder(.separator))
-        .shadow(radius: 24, y: 8)
+        .floatingPanel()
         .onAppear { isFocused = true }
         .onChange(of: query) { selection = 0 }
     }

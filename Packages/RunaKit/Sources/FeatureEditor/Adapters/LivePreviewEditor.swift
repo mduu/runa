@@ -17,27 +17,38 @@ struct LivePreviewEditor<BlockOverlay: View>: View {
     let editBody: (String) -> Void
     let persistOffset: (CGFloat) -> Void
     let openLink: (String) -> Void
+    /// `nil` without Claude Code.
+    let askClaude: (() -> Void)?
     @ViewBuilder let blockOverlay: (CodeBlock) -> BlockOverlay
 
     @State private var blocks: [CodeBlockSelection] = []
     @State private var links = LinkClickMonitor()
 
+    /// Room beside the text, also in a narrow window.
+    private static var margin: CGFloat { 28 }
+
     var body: some View {
+        GeometryReader { proxy in
+            editor(columnWidth: min(appearance.columnWidth, max(200, proxy.size.width - 2 * Self.margin)))
+        }
+    }
+
+    private func editor(columnWidth: CGFloat) -> some View {
         NativeTextViewWrapper(
             text: Binding(get: { parts.body }, set: { [editBody] in editBody($0) }),
-            configuration: configuration,
+            configuration: configuration(columnWidth: columnWidth),
             fontName: NSFont.systemFont(ofSize: 13).fontName,
             fontSize: appearance.fontSize,
             documentId: document.url.path,
             isEditable: isEditable,
             // What the click monitor does not see still goes through Runa's link rules.
             onLinkClick: { [openLink] target in openLink(target) },
-            onBuildContextMenu: { menu, _ in Self.withoutLinkItems(menu) },
+            onBuildContextMenu: { [askClaude] menu, _ in Self.adapted(menu, askClaude: askClaude) },
             onCodeBlockSelectionChange: { blocks = $0 },
             header: parts.block.isEmpty
                 ? nil
                 : AnyView(
-                    FrontmatterView(frontmatter: parts).frame(maxWidth: appearance.columnWidth).padding(.top, 20)),
+                    FrontmatterView(frontmatter: parts).frame(maxWidth: columnWidth).padding(.top, 20)),
             headerCollapsedHeight: 0,
             onPersistScrollOffset: { _, offset in persistOffset(offset) },
             restoreScrollOffset: { _ in initialOffset }
@@ -64,16 +75,20 @@ struct LivePreviewEditor<BlockOverlay: View>: View {
         }
     }
 
-    /// AppKit's *Open Link* opens every scheme, so it goes.
-    private static func withoutLinkItems(_ menu: NSMenu) -> NSMenu {
+    /// AppKit's *Open Link* opens every scheme, so it goes. The writing tools come first.
+    private static func adapted(_ menu: NSMenu, askClaude: (() -> Void)?) -> NSMenu {
         for item in menu.items {
             let action = item.action.map(NSStringFromSelector) ?? ""
             if action.localizedCaseInsensitiveContains("openLink") { menu.removeItem(item) }
         }
+        if let askClaude {
+            menu.insertItem(ClosureMenuItem(title: String(localized: "Ask Claude…"), run: askClaude), at: 0)
+            menu.insertItem(.separator(), at: 1)
+        }
         return menu
     }
 
-    private var configuration: MarkdownEditorConfiguration {
+    private func configuration(columnWidth: CGFloat) -> MarkdownEditorConfiguration {
         MarkdownEditorConfiguration(
             theme: MarkdownEditorTheme(
                 headingMarker: .secondaryLabelColor, link: RunaNSColor.brandPrimary,
@@ -85,7 +100,7 @@ struct LivePreviewEditor<BlockOverlay: View>: View {
             // Helpers that type characters of their own stay off: an edit changes only what the user typed.
             lists: ListStyle(helpersEnabled: true, autoClosePairsEnabled: false),
             textInsets: TextInsets(horizontal: 0, vertical: 24),
-            readingWidth: appearance.columnWidth,
+            readingWidth: columnWidth,
             spellChecking: SpellCheckingPolicy(
                 continuousSpellChecking: false, grammarChecking: false, automaticSpellingCorrection: false,
                 automaticQuoteSubstitution: false),
@@ -101,6 +116,22 @@ struct LivePreviewEditor<BlockOverlay: View>: View {
             EditorServices.flash(range)
         }
     }
+}
+
+/// A menu item that runs a closure.
+private final class ClosureMenuItem: NSMenuItem {
+    private let run: () -> Void
+
+    init(title: String, run: @escaping () -> Void) {
+        self.run = run
+        super.init(title: title, action: #selector(runClosure), keyEquivalent: "")
+        target = self
+    }
+
+    @available(*, unavailable)
+    required init(coder: NSCoder) { fatalError("init(coder:) is not supported") }
+
+    @objc private func runClosure() { run() }
 }
 
 /// What all editors share.

@@ -35,7 +35,12 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         Task {
             await model.document.flush()
             let unsaved = model.document.unsavedDocuments
-            sender.reply(toApplicationShouldTerminate: unsaved.isEmpty || confirmQuit(unsaved))
+            let quits = unsaved.isEmpty || confirmQuit(unsaved)
+            if quits {
+                model.proposals.dismiss()
+                await model.chat.end()
+            }
+            sender.reply(toApplicationShouldTerminate: quits)
         }
         return .terminateLater
     }

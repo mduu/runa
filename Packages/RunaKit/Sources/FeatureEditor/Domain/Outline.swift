@@ -49,6 +49,18 @@ public enum Outline {
         return result
     }
 
+    /// The section around a position: from its heading to the next heading of the same or a higher level.
+    static func section(at location: Int, in text: String) -> NSRange {
+        let length = (text as NSString).length
+        let items = items(in: text)
+        guard let index = items.lastIndex(where: { $0.range.location <= location }) else {
+            return NSRange(location: 0, length: items.first?.range.location ?? length)
+        }
+        let start = items[index].range.location
+        let end = items[(index + 1)...].first { $0.level <= items[index].level }?.range.location ?? length
+        return NSRange(location: start, length: end - start)
+    }
+
     private static func heading(_ line: Substring) -> (level: Int, title: String)? {
         let level = line.prefix { $0 == "#" }.count
         guard (1...6).contains(level) else { return nil }

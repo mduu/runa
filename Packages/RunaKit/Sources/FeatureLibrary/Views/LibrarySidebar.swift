@@ -42,13 +42,17 @@ public struct LibrarySidebar: View {
     @Bindable private var model: LibraryModel
     private let openDocument: DocumentID?
     private let marks: [String: WorktreeMark]
+    private let isByClaude: (DocumentID) -> Bool
     private let actions: LibraryActions
     @State private var selection: String?
+    @FocusState private var isFilterFocused: Bool
 
     public init(
-        model: LibraryModel, openDocument: DocumentID?, marks: [String: WorktreeMark], actions: LibraryActions
+        model: LibraryModel, openDocument: DocumentID?, marks: [String: WorktreeMark],
+        isByClaude: @escaping (DocumentID) -> Bool = { _ in false }, actions: LibraryActions
     ) {
         self.marks = marks
+        self.isByClaude = isByClaude
         self.model = model
         self.openDocument = openDocument
         self.actions = actions
@@ -58,11 +62,16 @@ public struct LibrarySidebar: View {
         let rows = model.rows
         List(selection: $selection) {
             ForEach(rows) { row in
-                SidebarRowView(row: row, mark: mark(of: row), toggle: { toggle(row) })
-                    .contextMenu { menu(for: row) }
+                SidebarRowView(
+                    row: row, mark: mark(of: row), isByClaude: row.document.map(isByClaude) ?? false,
+                    toggle: { toggle(row) }
+                )
+                .contextMenu { menu(for: row) }
             }
         }
         .listStyle(.sidebar)
+        .scrollContentBackground(.hidden)
+        .background(RunaColor.surfaceSidebar)
         .onChange(of: selection) { _, id in
             guard let row = rows.first(where: { $0.id == id }) else { return }
             select(row)
@@ -77,20 +86,40 @@ public struct LibrarySidebar: View {
             actions.rename(document)
             return .handled
         }
-        .safeAreaInset(edge: .bottom) { footer }
+        .safeAreaInset(edge: .top, spacing: 0) { filterField }
+        // Not the filter: the arrow keys work in the list at once.
+        .defaultFocus($isFilterFocused, false)
+        .safeAreaInset(edge: .bottom, spacing: 0) { footer }
+    }
+
+    private var filterField: some View {
+        let shape = RoundedRectangle(cornerRadius: 8, style: .continuous)
+        return HStack(spacing: 6) {
+            Image(systemName: "line.3.horizontal.decrease").foregroundStyle(.secondary)
+            TextField("Filter files", text: $model.filter).textFieldStyle(.plain)
+                .focused($isFilterFocused)
+                .onExitCommand { model.filter = "" }
+            if !model.filter.isEmpty {
+                Button("Clear", systemImage: "xmark.circle.fill") { model.filter = "" }
+                    .labelStyle(.iconOnly).buttonStyle(.borderless).foregroundStyle(.secondary)
+            }
+        }
+        .padding(.horizontal, 9).padding(.vertical, 6)
+        .background(RunaColor.surfaceElevated, in: shape)
+        .overlay {
+            shape.strokeBorder(isFilterFocused ? RunaColor.brandPrimary.opacity(0.6) : RunaColor.hairline)
+        }
+        .padding(.horizontal, 10).padding(.vertical, 8)
+        .background(RunaColor.surfaceSidebar)
     }
 
     private var footer: some View {
-        HStack(spacing: 8) {
-            Button(action: actions.addFolder) { Image(systemName: "plus") }
-                .buttonStyle(.borderless)
-                .help("Add Folder… (⇧⌘O)")
-                .accessibilityLabel("Add folder")
-            TextField("Filter", text: $model.filter)
-                .textFieldStyle(.roundedBorder)
-                .controlSize(.small)
-        }
-        .padding(10)
+        Button(action: actions.addFolder) { Label("Add Folder…", systemImage: "plus") }
+            .buttonStyle(.borderless)
+            .help("Add Folder… (⇧⌘O)")
+            .frame(maxWidth: .infinity, alignment: .leading)
+            .padding(.horizontal, 14).padding(.vertical, 10)
+            .background(RunaColor.surfaceSidebar)
     }
 
     private func mark(of row: SidebarRow) -> WorktreeMark? {

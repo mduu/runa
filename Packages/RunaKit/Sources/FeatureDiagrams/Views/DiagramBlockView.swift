@@ -51,7 +51,7 @@ public struct DiagramBlockView: View {
             .frame(maxWidth: image.size.width, maxHeight: image.size.height)
             .padding(8)
             .frame(maxWidth: .infinity, maxHeight: .infinity)
-            .background(Color(nsColor: .textBackgroundColor))
+            .background(RunaColor.surfacePrimary)
             .overlay(RoundedRectangle(cornerRadius: 6).strokeBorder(.separator.opacity(0.5)))
             .contentShape(Rectangle())
             .onTapGesture(count: 2, perform: zoom)
@@ -114,7 +114,7 @@ public struct DiagramZoomView: View {
             }
         }
         .frame(minWidth: 500, minHeight: 360)
-        .background(Color(nsColor: .textBackgroundColor))
+        .background(RunaColor.surfacePrimary)
         .toolbar {
             Button("Zoom Out", systemImage: "minus.magnifyingglass") { command = ZoomCommand(.out) }
                 .keyboardShortcut("-")
