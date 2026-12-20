@@ -7,7 +7,7 @@ import RunaCore
 @MainActor
 @Observable
 public final class GitModel {
-    public enum Action: Sendable { case commit, pull, push, abort }
+    public enum Action: Sendable { case commit, pull, push, fetch, abort }
 
     /// What runs now, with the working copy it runs in.
     public private(set) var running: Action?
@@ -15,6 +15,8 @@ public final class GitModel {
     /// What ended well a moment ago. Many actions are too fast to see them run.
     public private(set) var justDone: Action?
     public var errorMessage: String?
+    /// Where the error came from.
+    public private(set) var errorRoot: URL?
     /// Git cannot rebase with uncommitted changes: the user decides (the working copy).
     public var pullNeedsDecision: URL?
     /// Not everything is committed, so a push would not take it along: the user decides.
@@ -68,6 +70,54 @@ public final class GitModel {
         }
     }
 
+    /// Asks the server for new commits. It changes no file and no branch of the user.
+    public func fetch(_ root: URL) async {
+        await run(.fetch, in: root) { try await $0.fetch(in: root) }
+    }
+
+    /// The same for several repositories. One that fails does not stop the others.
+    public func fetchAll(_ roots: [URL]) async {
+        guard running == nil, !roots.isEmpty else { return }
+        begin(.fetch)
+        let service = service
+        var failed: [String] = []
+        let task = Task { () -> Bool in
+            // A few at a time, to be light on the network.
+            for start in stride(from: 0, to: roots.count, by: 4) where !Task.isCancelled {
+                await withTaskGroup(of: (URL, String?).self) { group in
+                    for root in roots[start..<min(start + 4, roots.count)] {
+                        group.addTask {
+                            do {
+                                try await service.fetch(in: root)
+                                return (root, nil)
+                            } catch {
+                                return (root, error.localizedDescription)
+                            }
+                        }
+                    }
+                    for await (root, message) in group {
+                        if let message { failed.append("\(root.lastPathComponent): \(message)") }
+                    }
+                }
+            }
+            return !Task.isCancelled
+        }
+        self.task = task
+        let finished = await task.value
+        self.task = nil
+        running = nil
+        guard finished else { return }
+        if failed.isEmpty {
+            showDone(.fetch)
+        } else {
+            errorMessage = failed.sorted().joined(separator: "\n\n")
+            errorRoot = nil
+        }
+    }
+
+    /// When Runa or the user last asked the server.
+    public func lastFetch(of root: URL) async -> Date? { await service.lastFetch(in: root) }
+
     public func abortRebase(_ root: URL) async {
         await run(.abort, in: root) { try await $0.abortRebase(in: root) }
     }
@@ -78,6 +128,13 @@ public final class GitModel {
 
     /// The web page of the repository, `nil` without a remote on the web.
     public func webPage(of root: URL) async -> URL? { await service.webPage(of: root) }
+
+    private func begin(_ action: Action) {
+        running = action
+        startedAt = .now
+        doneTimer?.cancel()
+        justDone = nil
+    }
 
     private func showDone(_ action: Action) {
         justDone = action
@@ -96,16 +153,13 @@ public final class GitModel {
         _ action: Action, in root: URL, _ work: @escaping @Sendable (GitService) async throws -> Void
     ) async -> Bool {
         guard running == nil else { return false }
-        running = action
-        startedAt = .now
-        doneTimer?.cancel()
-        justDone = nil
+        begin(action)
         await beforeAction()
         let service = service
         let task = Task { () -> Bool in
             do {
                 // The status in the window can be old: ask git again.
-                if action != .abort, try await service.status(of: root).operation != nil {
+                if action != .abort, action != .fetch, try await service.status(of: root).operation != nil {
                     throw GitError.failed(
                         message: String(localized: "A rebase or merge is in progress. Finish it first."))
                 }
@@ -119,6 +173,7 @@ public final class GitModel {
                         onRefusedPush(root, error.localizedDescription)
                     } else {
                         errorMessage = error.localizedDescription
+                        errorRoot = root
                     }
                 }
                 return false

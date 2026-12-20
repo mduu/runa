@@ -28,6 +28,8 @@ final class AppModel: DocumentWindow {
     let diagrams = MermaidRenderer()
     let updates = UpdateModel.live()
 
+    /// The working copy of the last document or page.
+    var chosenRoot: URL?
     var isQuickOpenPresented = false
     var isWorktreePickerPresented = false
     var isInspectorPresented = false
@@ -163,7 +165,7 @@ final class AppModel: DocumentWindow {
     /// When the main window appears without a document.
     func showLastDocument() async {
         await startLibrary()
-        if document.document == nil, arriving == 0,
+        if document.document == nil, chosenRoot == nil, arriving == 0,
             let last = Self.decode(DocumentID.self, defaults.data(forKey: AppSettings.lastDocument)),
             library.location(of: last.root) != nil, FileManager.default.fileExists(atPath: last.url.path)
         {
@@ -175,9 +177,10 @@ final class AppModel: DocumentWindow {
 
     // MARK: Where the user is
 
-    /// The working copy of the open document, else the first one.
+    /// The working copy of the open document, else the one that the user chose last, else the first one.
     var currentRoot: URL? {
-        document.document?.root ?? library.folders.first.map(library.currentRoot(of:))
+        document.document?.root ?? chosenRoot.flatMap { library.location(of: $0) == nil ? nil : $0 }
+            ?? library.folders.first.map(library.currentRoot(of:))
     }
 
     var gitChange: RepositoryStatus? { document.document == nil ? nil : currentStatus }
@@ -204,6 +207,7 @@ final class AppModel: DocumentWindow {
     func show(_ id: DocumentID, isHistoryStep: Bool = false) async {
         await document.open(id, locked: defaults.bool(forKey: AppSettings.openLocked))
         guard document.document == id else { return }
+        chosenRoot = id.root
         library.pinnedRoot = id.root
         worktrees.markUsed(id.root)
         // The worktree of the open document is the current one: its files, its git state, its terminal.
@@ -225,10 +229,12 @@ final class AppModel: DocumentWindow {
         defaults.set(try? JSONEncoder().encode(id), forKey: AppSettings.lastDocument)
     }
 
-    var canGoBack: Bool { historyIndex > 0 }
+    var canGoBack: Bool { historyIndex > 0 || isPageAfterDocument }
+    /// *Back* from a page goes to the last document.
+    private var isPageAfterDocument: Bool { document.document == nil && visited.indices.contains(historyIndex) }
     var canGoForward: Bool { historyIndex + 1 < visited.count }
 
-    func goBack() { step(-1) }
+    func goBack() { step(isPageAfterDocument ? 0 : -1) }
     func goForward() { step(1) }
 
     private func step(_ offset: Int) {

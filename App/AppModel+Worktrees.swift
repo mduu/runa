@@ -83,6 +83,7 @@ extension AppModel {
         let wasHere = old.map { library.location(of: $0.root)?.folder.id == folder.id } ?? false
         worktrees.markUsed(worktree.url)
         await library.makeCurrent(worktree, in: folder)
+        if document.document == nil { chosenRoot = worktree.url }
         guard wasHere, let old else { return }
         await showCounterpart(of: old.path, in: worktree.url)
     }
@@ -209,6 +210,7 @@ extension AppModel {
             self.removal = nil
             guard succeeded else { return }
             for tab in tabs { terminal.closeTab(tab) }
+            if chosenRoot?.path == root.path { chosenRoot = folder.map(library.currentRoot(of:)) }
             guard let open = document.document, open.root.path == root.path else { return }
             document.discard()
             if let folder { await showCounterpart(of: open.path, in: library.currentRoot(of: folder)) }

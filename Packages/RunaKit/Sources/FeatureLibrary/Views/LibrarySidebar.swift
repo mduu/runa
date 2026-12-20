@@ -6,6 +6,10 @@ import SwiftUI
 /// What the sidebar asks the app to do.
 public struct LibraryActions {
     public var open: (DocumentID) -> Void
+    /// Shows the page of a working copy.
+    public var showFolder: (URL) -> Void
+    /// Asks the servers of all repositories for new commits.
+    public var checkServers: () -> Void
     public var makeCurrent: (Worktree, LibraryFolder) -> Void
     public var newWorktree: (LibraryFolder) -> Void
     public var removeWorktree: (Worktree, LibraryFolder) -> Void
@@ -20,7 +24,8 @@ public struct LibraryActions {
     public var openClaude: (URL) -> Void
 
     public init(
-        open: @escaping (DocumentID) -> Void, makeCurrent: @escaping (Worktree, LibraryFolder) -> Void,
+        open: @escaping (DocumentID) -> Void, showFolder: @escaping (URL) -> Void,
+        checkServers: @escaping () -> Void, makeCurrent: @escaping (Worktree, LibraryFolder) -> Void,
         newWorktree: @escaping (LibraryFolder) -> Void,
         removeWorktree: @escaping (Worktree, LibraryFolder) -> Void, addFolder: @escaping () -> Void,
         newFile: @escaping (URL, String) -> Void, rename: @escaping (DocumentID) -> Void,
@@ -29,6 +34,8 @@ public struct LibraryActions {
         openClaude: @escaping (URL) -> Void
     ) {
         self.open = open
+        self.showFolder = showFolder
+        self.checkServers = checkServers
         self.makeCurrent = makeCurrent
         self.newWorktree = newWorktree
         self.removeWorktree = removeWorktree
@@ -44,14 +51,18 @@ public struct LibraryActions {
 }
 
 /// The library: repositories, worktrees and Markdown files (container).
-public struct LibrarySidebar<RepositoryItems: View>: View {
+public struct LibrarySidebar<RepositoryItems: View, GitItems: View>: View {
     @Bindable private var model: LibraryModel
     private let openDocument: DocumentID?
+    /// The working copy whose page the window shows.
+    private let openFolder: URL?
+    private let isCheckingServers: Bool
     private let marks: [String: WorktreeMark]
     private let isByClaude: (DocumentID) -> Bool
     private let actions: LibraryActions
     /// Menu items of the app for a repository.
     private let repositoryItems: (LibraryFolder) -> RepositoryItems
+    private let gitItems: (URL) -> GitItems
     @State private var selection: String?
     @FocusState private var focus: Area?
 
@@ -60,10 +71,15 @@ public struct LibrarySidebar<RepositoryItems: View>: View {
     private var isFilterFocused: Bool { focus == .filter }
 
     public init(
-        model: LibraryModel, openDocument: DocumentID?, marks: [String: WorktreeMark],
+        model: LibraryModel, openDocument: DocumentID?, openFolder: URL?, isCheckingServers: Bool = false,
+        marks: [String: WorktreeMark],
         isByClaude: @escaping (DocumentID) -> Bool = { _ in false }, actions: LibraryActions,
-        @ViewBuilder repositoryItems: @escaping (LibraryFolder) -> RepositoryItems
+        @ViewBuilder repositoryItems: @escaping (LibraryFolder) -> RepositoryItems,
+        @ViewBuilder gitItems: @escaping (URL) -> GitItems
     ) {
+        self.openFolder = openFolder
+        self.isCheckingServers = isCheckingServers
+        self.gitItems = gitItems
         self.marks = marks
         self.isByClaude = isByClaude
         self.model = model
@@ -93,7 +109,11 @@ public struct LibrarySidebar<RepositoryItems: View>: View {
             select(row)
         }
         .onChange(of: openDocument, initial: true) { _, document in
-            selection = document.map { SidebarRow.id(root: $0.root, path: $0.path) }
+            if let document { selection = SidebarRow.id(root: document.root, path: document.path) }
+        }
+        .onChange(of: openFolder, initial: true) { _, folder in
+            guard let folder, rows.first(where: { $0.id == selection }).flatMap(root(of:)) != folder else { return }
+            selection = rows.last { root(of: $0) == folder }?.id
         }
         .onKeyPress(.rightArrow) { setSelectedExpanded(true) }
         .onKeyPress(.leftArrow) { setSelectedExpanded(false) }
@@ -135,6 +155,15 @@ public struct LibrarySidebar<RepositoryItems: View>: View {
                 .buttonStyle(.borderless)
                 .help("Add Folder… (⇧⌘O)")
             Spacer()
+            if model.worktrees.values.contains(where: { !$0.isEmpty }) {
+                Button(action: actions.checkServers) {
+                    Label("Check All Servers", systemImage: "arrow.triangle.2.circlepath")
+                        .opacity(isCheckingServers ? 0 : 1)
+                        .overlay { if isCheckingServers { StepRing(size: 13) } }
+                }
+                .labelStyle(.iconOnly).buttonStyle(.borderless).disabled(isCheckingServers)
+                .help("Look for new commits on the servers of all repositories. No file changes.")
+            }
             if model.folders.count > 1 {
                 Menu("Sort Folders", systemImage: "arrow.up.arrow.down") { sortPicker.pickerStyle(.inline) }
                     .labelStyle(.iconOnly).menuStyle(.borderlessButton).menuIndicator(.hidden).fixedSize()
@@ -161,9 +190,20 @@ public struct LibrarySidebar<RepositoryItems: View>: View {
         switch row.kind {
         case .file(let document, _):
             if document != openDocument { actions.open(document) }
-        case .worktree(let folder, let worktree, let isCurrent, _):
-            if !isCurrent { actions.makeCurrent(worktree, folder) }
-        default: break
+        case .worktree(_, let worktree, _, _):
+            if worktree.url != openFolder { actions.showFolder(worktree.url) }
+        case .repository(_, let isMissing, _):
+            if !isMissing, let root = root(of: row), root != openFolder { actions.showFolder(root) }
+        case .directory, .empty: break
+        }
+    }
+
+    /// The working copy that a row stands for.
+    private func root(of row: SidebarRow) -> URL? {
+        switch row.kind {
+        case .repository(let folder, _, _): model.currentRoot(of: folder)
+        case .worktree(_, let worktree, _, _): worktree.url
+        case .directory, .file, .empty: nil
         }
     }
 
@@ -268,6 +308,7 @@ public struct LibrarySidebar<RepositoryItems: View>: View {
 
     @ViewBuilder private func rootItems(_ root: URL) -> some View {
         Button("New File…") { actions.newFile(root, "") }
+        gitItems(root)
         Button("New Terminal Tab Here") { actions.openTerminal(root) }
         Button("Open in Claude Code") { actions.openClaude(root) }
         Button("Reveal in Finder") { reveal(root) }

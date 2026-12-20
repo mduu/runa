@@ -37,7 +37,7 @@ struct RootScreen: View {
         .containerBackground(RunaColor.surfacePrimary, for: .window)
         .toolbarBackground(RunaColor.surfacePrimary, for: .windowToolbar)
         .toolbarBackgroundVisibility(.visible, for: .windowToolbar)
-        .navigationTitle(model.document.document?.name ?? "Runa")
+        .navigationTitle(model.document.document?.name ?? folderName ?? "Runa")
         .toolbar { RootToolbar(model: model) }
         .overlay(alignment: .topTrailing) { UpdatePanel(model: model.updates) }
         .overlay(alignment: .top) { quickOpen }
@@ -62,7 +62,9 @@ struct RootScreen: View {
         }
         .alert("Git", isPresented: presence(Bindable(model.git).errorMessage)) {
             Button("OK") {}
-            Button("Open in Terminal") { if let root = model.currentRoot { model.terminal.openTab(directory: root) } }
+            Button("Open in Terminal") {
+                if let root = model.git.errorRoot ?? model.currentRoot { model.terminal.openTab(directory: root) }
+            }
         } message: {
             Text(model.git.errorMessage ?? "")
         }
@@ -86,10 +88,12 @@ struct RootScreen: View {
             SearchSidebar(model: model.search) { model.open($0) }
         } else {
             LibrarySidebar(
-                model: model.library, openDocument: model.document.document, marks: model.worktrees.marks,
+                model: model.library, openDocument: model.document.document, openFolder: model.openFolder,
+                isCheckingServers: model.git.running == .fetch, marks: model.worktrees.marks,
                 isByClaude: { model.chat.isMarked($0.path, in: $0.root) },
                 actions: LibraryActions(
                     open: { id in Task { await model.show(id) } },
+                    showFolder: { model.showFolder($0) }, checkServers: { model.fetchAll() },
                     makeCurrent: { model.switchWorktree($0, in: $1) },
                     newWorktree: { model.requestNewWorktree(in: $0) },
                     removeWorktree: { model.requestRemoval(of: $0, in: $1) },
@@ -107,18 +111,14 @@ struct RootScreen: View {
                     Picker("Direct Changes on the Default Branch", selection: model.mainRule(of: folder.url)) {
                         MainBranchRuleOptions()
                     }
-                })
+                }, gitItems: { GitMenuItems(model: model, root: $0) })
         }
     }
 
     @ViewBuilder private var documentArea: some View {
         if let document = model.document.document {
             VStack(spacing: 0) {
-                BreadcrumbBar(model: model, document: document)
-                Divider()
-                WorktreeBar(model: model)
-                FinishedWorktreesBar(model: model.worktrees)
-                if model.currentStatus?.operation != nil { operationBanner(document.root) }
+                bars(document.root, document: document)
                 ClaudeChangeBar(model: model, document: document)
                 DocumentScreen(
                     model: model.document,
@@ -140,10 +140,25 @@ struct RootScreen: View {
             } actions: {
                 Button("Add Folder…") { model.chooseFolder() }.buttonStyle(.borderedProminent)
             }
-        } else {
-            ContentUnavailableView(
-                "No document", systemImage: "doc.text", description: Text("Press ⌘K to open a file."))
+        } else if let root = model.openFolder {
+            VStack(spacing: 0) {
+                bars(root, document: nil)
+                FolderScreen(model: model, root: root)
+            }
         }
+    }
+
+    private var folderName: String? {
+        model.openFolder.map { model.library.location(of: $0)?.folder.name ?? $0.lastPathComponent }
+    }
+
+    /// Where the window is, and what the user must know about this working copy.
+    @ViewBuilder private func bars(_ root: URL, document: DocumentID?) -> some View {
+        BreadcrumbBar(model: model, root: root, document: document)
+        Divider()
+        WorktreeBar(model: model)
+        FinishedWorktreesBar(model: model.worktrees)
+        if model.currentStatus?.operation != nil { operationBanner(root) }
     }
 
     private func operationBanner(_ root: URL) -> some View {

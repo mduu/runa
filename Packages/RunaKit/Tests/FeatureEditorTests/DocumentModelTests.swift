@@ -79,6 +79,18 @@ struct DocumentModelTests {
         #expect(model.text == "b\n" && model.editorID != editor)
     }
 
+    @Test func closingNeverClosesTheNextDocument() async throws {
+        let model = DocumentModel(autosaveDelay: .seconds(60))
+        await model.open(a)
+        model.edit("edited\n", of: a)
+        async let close: Void = model.close()
+        async let open: Void = model.open(b)
+        _ = await (close, open)
+        #expect(try disk(a) == "edited\r\n")
+        // Both orders are right, but never half of each.
+        #expect(model.document == nil ? model.text.isEmpty : model.document == b && model.text == "b\n")
+    }
+
     @Test func switchingSavesFirst() async throws {
         let model = DocumentModel(autosaveDelay: .seconds(60))
         await model.open(a)

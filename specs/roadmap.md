@@ -198,3 +198,8 @@ The user is in control (2026-12-20, decision by the product owner):
 - The state of branches, worktrees, commits and pushes must be clear at all times. Product owners who are not developers will also use Runa. This is product rule 15 in `AGENTS.md`.
 - First steps: the state of the changes in the path bar, and a question before Runa makes or removes a worktree. Before, Runa removed finished worktrees by itself.
 - *Back to main* and *Bring to main* had names that were too similar. They are now *Show main* and *Copy Changes to main*.
+
+Git without an open document (2026-12-20, on request of the product owner):
+
+- **A repository has a page.** The other way, a document of one repository with git buttons for a different one, would hide where a commit goes.
+- **Fetch on a click**, for one repository or all. An automatic fetch contradicts product rule 4 and is a decision of the product owner.

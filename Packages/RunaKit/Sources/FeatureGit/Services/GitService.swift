@@ -67,6 +67,23 @@ public struct GitService: RepositoryStatusProviding {
         try await git.write(["pull", "--rebase"] + (autostash ? ["--autostash"] : ["--no-autostash"]), in: root)
     }
 
+    /// Reads the state of the server. Branches and files of the user stay as they are.
+    public func fetch(in root: URL) async throws {
+        try await git.write(["fetch", "--quiet"], in: root)
+    }
+
+    /// git writes `FETCH_HEAD` with each fetch and pull, in the folder of the worktree.
+    func lastFetch(in root: URL) async -> Date? {
+        guard
+            let output = try? await git.read(
+                ["rev-parse", "--path-format=absolute", "--git-dir", "--git-common-dir"], in: root)
+        else { return nil }
+        return output.split(separator: "\n").compactMap { folder in
+            let path = String(folder) + "/FETCH_HEAD"
+            return try? FileManager.default.attributesOfItem(atPath: path)[.modificationDate] as? Date
+        }.max()
+    }
+
     /// What a push would leave behind without a word. `nil`: nothing that Runa knows.
     func pushDecision(in root: URL) async -> GitModel.PushDecision? {
         guard let status = try? await status(of: root), !status.changes.isEmpty else { return nil }

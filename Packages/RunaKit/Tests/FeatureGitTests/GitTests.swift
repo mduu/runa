@@ -286,6 +286,37 @@ struct GitServiceTests {
         #expect(model.pushNeedsDecision == nil)
     }
 
+    @MainActor
+    @Test func aFetchShowsNewCommitsAndChangesNoFile() async throws {
+        let origin = try await repository()
+        defer { try? FileManager.default.removeItem(at: origin) }
+        try write("one\n", "a.md", in: origin)
+        try await commitAll("Start", in: origin)
+        let clone = origin.deletingLastPathComponent().appending(
+            path: origin.lastPathComponent + "-clone", directoryHint: .isDirectory)
+        defer { try? FileManager.default.removeItem(at: clone) }
+        try await git.write(["clone", "-q", origin.path, clone.path], in: origin)
+        let model = GitModel()
+        #expect(await model.lastFetch(of: clone) == nil)
+        try write("two\n", "a.md", in: origin)
+        try await commitAll("Two", in: origin)
+        try write("mine\n", "a.md", in: clone)
+
+        await model.fetch(clone)
+        #expect(model.errorMessage == nil && model.justDone == .fetch)
+        #expect(try await service.status(of: clone).behind == 1)
+        #expect(try String(contentsOf: clone.appending(path: "a.md"), encoding: .utf8) == "mine\n")
+        #expect(await model.lastFetch(of: clone) != nil)
+
+        // One that fails does not stop the other one.
+        try write("three\n", "a.md", in: origin)
+        try await commitAll("Three", in: origin)
+        let gone = origin.appending(path: "gone", directoryHint: .isDirectory)
+        await model.fetchAll([gone, clone])
+        #expect(try await service.status(of: clone).behind == 2)
+        #expect(model.errorMessage?.hasPrefix("gone: ") == true && model.running == nil)
+    }
+
     @Test func commitsExactlyTheChosenFiles() async throws {
         let root = try await repository()
         defer { try? FileManager.default.removeItem(at: root) }

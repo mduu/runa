@@ -132,6 +132,16 @@ struct LibraryModelTests {
         #expect(model.currentRoot(of: folder) == root)
         await model.makeCurrent(linked, in: folder)
 
+        // The repository shows the status while its worktrees are hidden.
+        func shownStatus() -> RepositoryStatus? {
+            if case .repository(_, _, let status) = model.rows[0].kind { return status }
+            return nil
+        }
+        #expect(shownStatus() == nil)
+        model.setExpanded(model.rows[0], false)
+        #expect(model.rows.count == 1 && shownStatus()?.branch == "main")
+        model.setExpanded(model.rows[0], true)
+
         let restored = LibraryModel(
             lister: FakeLister(), worktreeLister: trees, statusProvider: FakeStatus(), directory: support)
         await restored.refreshAll()

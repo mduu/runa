@@ -11,16 +11,6 @@ import RunaCore
 public final class DocumentModel {
     public enum Mode: String, Sendable { case live, source }
 
-    public enum Banner: Equatable, Sendable {
-        /// The file changed on disk while the buffer has unsaved edits.
-        case changedOnDisk
-        case deletedOnDisk
-        case notUTF8
-        /// The user took the version on disk. Their own text is still here (`keptTexts`).
-        case tookTheirs
-        case saveFailed(String)
-    }
-
     public private(set) var document: DocumentID?
     public private(set) var text = ""
     private var problem: Banner?
@@ -138,7 +128,10 @@ public final class DocumentModel {
 
     public func close() async {
         generation += 1
+        let request = generation
         await flush()
+        // The user opened a different document meanwhile.
+        guard request == generation else { return }
         park()
         reset()
     }

@@ -62,6 +62,7 @@ extension GitModel.Action {
         case .commit: "Committing…"
         case .pull: "Pulling…"
         case .push: "Pushing…"
+        case .fetch: "Checking the server…"
         case .abort: "Aborting the rebase…"
         }
     }
@@ -71,6 +72,7 @@ extension GitModel.Action {
         case .commit: "Committed"
         case .pull: "Pulled"
         case .push: "Pushed"
+        case .fetch: "Checked"
         case .abort: "Rebase aborted"
         }
     }
@@ -106,12 +108,24 @@ extension ChangeState {
     }
 }
 
-/// The steps of a change, in words for people who do not use git each day (container).
+/// The steps in a popover.
 struct ChangeStatePanel: View {
     let model: AppModel
     let state: ChangeState
     let close: () -> Void
+
+    var body: some View {
+        ChangeSteps(model: model, state: state, close: close).padding(18).frame(width: 400, alignment: .leading)
+    }
+}
+
+/// The steps of a change, in words for people who do not use git each day (container).
+struct ChangeSteps: View {
+    let model: AppModel
+    let state: ChangeState
+    let close: () -> Void
     @State private var pullRequest: URL?
+    @State private var lastFetch: Date?
     @Environment(\.openURL) private var openURL
 
     var body: some View {
@@ -126,17 +140,26 @@ struct ChangeStatePanel: View {
                     action(state.unpushed == nil ? "Publish" : "Push") { root in Task { await model.git.push(root) } }
                 }
                 if state.newOnServer > 0 { action("Pull") { root in Task { await model.git.pull(root) } } }
+                action("Check for New Commits") { root in Task { await model.git.fetch(root) } }
             }
             if let place = model.currentPlace, let branch = place.worktree.branch,
                 branch != model.defaultBranch(of: place.folder)
             {
                 inMain(model.defaultBranch(of: place.folder), branch: branch)
             }
+            lastLook.font(.callout).foregroundStyle(.secondary)
             Text("Runa commits, pushes and merges nothing by itself.").font(.callout).foregroundStyle(.secondary)
         }
-        .padding(18)
-        .frame(width: 400, alignment: .leading)
-        .task { pullRequest = await model.pullRequestPage() }
+        .task(id: LoadKey(root: model.currentRoot, status: model.currentStatus, running: model.git.running)) {
+            pullRequest = await model.pullRequestPage()
+            lastFetch = if let root = model.currentRoot { await model.git.lastFetch(of: root) } else { nil }
+        }
+    }
+
+    private struct LoadKey: Equatable {
+        let root: URL?
+        let status: RepositoryStatus?
+        let running: GitModel.Action?
     }
 
     private var saved: LocalizedStringKey {
@@ -157,9 +180,20 @@ struct ChangeStatePanel: View {
         case 0?:
             state.newOnServer == 0
                 ? "The server has all your commits. Others can see them."
-                : "The server has all your commits, and \(state.newOnServer) newer ones that you do not have."
+                : state.newOnServer == 1
+                    ? "The server has all your commits, and 1 new commit that you do not have."
+                    : "The server has all your commits, and \(state.newOnServer) new commits that you do not have."
         case 1?: "1 commit is only on this Mac. Others cannot see it."
         case let count?: "\(count) commits are only on this Mac. Others cannot see them."
+        }
+    }
+
+    /// New commits of others show only after a look at the server.
+    private var lastLook: Text {
+        if let lastFetch {
+            Text("Last look at the server: \(lastFetch, format: .relative(presentation: .named))")
+        } else {
+            Text("Runa did not look at the server yet.")
         }
     }
 

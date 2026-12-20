@@ -47,14 +47,15 @@ struct SidebarRowView: View {
 
     @ViewBuilder private var icon: some View {
         switch row.kind {
-        case .repository: Image(systemName: "shippingbox").foregroundStyle(RunaColor.brandPrimary)
+        case .repository: Image(systemName: "shippingbox").rowColor(RunaColor.brandPrimary)
         case .worktree(_, let worktree, let isCurrent, _):
             Image(systemName: worktree.isMain ? "house" : "arrow.triangle.branch")
-                .foregroundStyle(isCurrent || mark != nil ? RunaColor.brandPrimary : .secondary)
+                .rowColor(isCurrent || mark != nil ? RunaColor.brandPrimary : .secondary)
                 .padding(.horizontal, 2)
-                .background(mark == nil ? .clear : RunaColor.brandTint, in: RoundedRectangle(cornerRadius: 4))
-        case .directory: Image(systemName: "folder").foregroundStyle(.secondary)
-        case .file: Image(systemName: "doc.text").foregroundStyle(.secondary)
+                .background(
+                    mark == nil ? .clear : RunaColor.brandPrimary.opacity(0.14), in: RoundedRectangle(cornerRadius: 4))
+        case .directory: Image(systemName: "folder").rowColor(.secondary)
+        case .file: Image(systemName: "doc.text").rowColor(.secondary)
         case .empty: EmptyView()
         }
     }
@@ -125,9 +126,11 @@ struct SidebarRowView: View {
             if let state {
                 Text(verbatim: state.letter)
                     .font(.caption2.monospaced().weight(.bold))
-                    .foregroundStyle(state.color)
+                    .rowColor(state.color)
                     .frame(width: 16, height: 16)
-                    .background(state.color.opacity(0.14), in: RoundedRectangle(cornerRadius: 4, style: .continuous))
+                    .background(
+                        state.color.opacity(0.14), in: RoundedRectangle(cornerRadius: 4, style: .continuous)
+                    )
                     .accessibilityLabel(state.rawValue)
             }
         case .empty: EmptyView()
@@ -136,7 +139,7 @@ struct SidebarRowView: View {
 }
 
 extension GitFileState {
-    var color: Color {
+    public var color: Color {
         switch self {
         case .modified, .renamed: RunaColor.gitModified
         case .added, .untracked: RunaColor.gitAdded
@@ -145,33 +148,57 @@ extension GitFileState {
     }
 }
 
+/// On the filled background of the selected row, all colours become white. Only a view inside the row gets the change of
+/// the environment, not the row itself.
+private struct RowColor: ViewModifier {
+    let color: Color
+    @Environment(\.backgroundProminence) private var prominence
+
+    func body(content: Content) -> some View {
+        content.foregroundStyle(prominence == .increased ? .white : color)
+    }
+}
+
+extension View {
+    fileprivate func rowColor(_ color: Color) -> some View { modifier(RowColor(color: color)) }
+}
+
 /// Branch, changed Markdown files and distance to the upstream (pure).
 struct StatusBadge: View {
     let status: RepositoryStatus
     let showsBranch: Bool
+    @Environment(\.backgroundProminence) private var prominence
+
+    private func color(_ color: Color) -> Color { prominence == .increased ? .white : color }
 
     var body: some View {
         HStack(spacing: 5) {
             if status.operation != nil {
-                Image(systemName: "exclamationmark.triangle.fill").foregroundStyle(RunaColor.accentEmber)
+                Image(systemName: "exclamationmark.triangle.fill").foregroundStyle(color(RunaColor.accentEmber))
                     .help("A rebase or merge is in progress")
             }
             if showsBranch, let branch = status.branch {
                 Text(branch).lineLimit(1).truncationMode(.middle)
             }
-            if status.ahead > 0 { Text(verbatim: "↑\(status.ahead)") }
-            if status.behind > 0 { Text(verbatim: "↓\(status.behind)") }
+            if status.ahead > 0 {
+                Text(verbatim: "↑\(status.ahead)").fontWeight(.semibold).foregroundStyle(color(RunaColor.accentEmber))
+                    .help(status.ahead == 1 ? "1 commit to push" : "\(status.ahead) commits to push")
+            }
+            if status.behind > 0 {
+                Text(verbatim: "↓\(status.behind)").fontWeight(.semibold).foregroundStyle(color(RunaColor.brandPrimary))
+                    .help(status.behind == 1 ? "1 new commit to pull" : "\(status.behind) new commits to pull")
+            }
             if !status.markdownChanges.isEmpty {
                 Text(verbatim: "\(status.markdownChanges.count)")
                     .fontWeight(.semibold)
-                    .foregroundStyle(RunaColor.brandPrimary)
+                    .foregroundStyle(color(RunaColor.brandPrimary))
                     .padding(.horizontal, 6).padding(.vertical, 1)
-                    .background(RunaColor.brandPrimary.opacity(0.14), in: Capsule())
+                    .background(color(RunaColor.brandPrimary).opacity(0.14), in: Capsule())
                     .help("Changed Markdown files")
             }
         }
         .font(.caption)
-        .foregroundStyle(.secondary)
+        .foregroundStyle(color(.secondary))
     }
 }
 

@@ -2,6 +2,16 @@ import Foundation
 import RunaCore
 
 extension DocumentModel {
+    public enum Banner: Equatable, Sendable {
+        /// The file changed on disk while the buffer has unsaved edits.
+        case changedOnDisk
+        case deletedOnDisk
+        case notUTF8
+        /// The user took the version on disk. Their own text is still here (`keptTexts`).
+        case tookTheirs
+        case saveFailed(String)
+    }
+
     /// Asks the editor to show a range.
     public struct ScrollRequest: Equatable, Sendable {
         let id = UUID()

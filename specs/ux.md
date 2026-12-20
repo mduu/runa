@@ -124,8 +124,10 @@ flowchart LR
 ## 5. Library (sidebar)
 
 - **Repository row**: its name. Collapsible. A plain folder (no git) shows only its name and its tree.
-- **Worktree rows** below it, one per worktree, the main working copy first: branch (or the worktree's name when detached), a badge with the number of changed Markdown files, `↑n ↓n` when ahead or behind. The current one is marked. A repository with only its main working copy shows no extra level: the tree hangs directly below the repository row, which then carries branch and badges itself.
+- **Worktree rows** below it, one per worktree, the main working copy first: branch (or the worktree's name when detached), a badge with the number of changed Markdown files, `↑n ↓n` when ahead or behind. The current one is marked. A closed repository with several worktrees shows the branch and the badges of the current one. A repository with only its main working copy shows no extra level: the tree hangs directly below the repository row, which then carries branch and badges itself.
 - **Expanding a worktree** shows its tree. Only the current worktree is expanded by default.
+- **A click on a repository or a worktree** opens its page in place of the document: the state of its changes with the buttons for the next step (§9), the changed files, and `New File…`. The toolbar, the menus, the terminal and Claude then work there, without an open document. *Back* goes to the last document. The arrow only opens and closes the row.
+- **Check All Servers** (⟳ at the foot) asks the servers of all repositories for new commits. Nothing else changes.
 - **File tree** below it: folders and Markdown files; `README.md`, `AGENTS.md` and `CLAUDE.md` of a level sort first, then folders, then files by name.
 - **State marks** at the right edge of a row: `M` modified, `A` new, `D` deleted, `!` conflicted, in the git state colours. A folder shows a dot when something inside changed.
 - **Filter field** at the top: narrows all trees to matching names while it has text.
@@ -170,9 +172,10 @@ The diagram lies over its code block and fits into the block's frame (`architect
 ## 9. Git
 
 - **The state of the changes** is always at the right end of the path bar: three dots (saved, committed, pushed) and the first open step in words, for example *2 files not committed* or *All pushed*. A click shows each step with one sentence and the button for it. On a branch, it also says that the changes are not in the default branch until somebody merges them.
-- **Toolbar buttons** act on the current worktree of the open document's repository; the same commands are in the folder row's context menu and the *Repository* menu.
+- **Toolbar buttons** act on the worktree of the open document or page; the same commands are in the folder row's context menu and the *Repository* menu.
   - `Commit 3` — the number of changed Markdown files. Opens the commit sheet.
-  - `Pull ↓2` — commits behind, as of the last fetch. Without a number it still pulls.
+  - `Pull ↓2` — commits behind, as of the last look at the server. Without a number it still pulls.
+  - *Check the Server for New Commits* (menu, page, state of the changes) looks without a pull. The time of the last look stands beside the state.
   - `Push ↑1` — commits ahead. Quiet when there is nothing to push.
 - **Commit sheet**:
   - left: the changed files with checkboxes. Changed Markdown files on top, ticked. Below, folded: *Other changes (12)*, not ticked.
@@ -262,7 +265,7 @@ A new version shows as a card in the corner of the main window, with its changes
 ## 14. Worktrees
 
 - **Always in view**: the breadcrumb's worktree part shows `branch` (and a mark when it is a worktree of Runa's). The window title carries it too, so two windows of the same file in different worktrees can be told apart.
-- **Switching** (breadcrumb menu, sidebar, ⌥⌘W): lists the repository's worktrees by branch. Picking one makes it current and opens the same path there if it exists, else its `README.md` or nothing. Opening a document in another worktree makes that worktree current too.
+- **Switching** (breadcrumb menu, *Make Current* in the sidebar, ⌥⌘W): lists the repository's worktrees by branch. Picking one makes it current and opens the same path there if it exists, else its `README.md` or nothing. Opening a document in another worktree makes that worktree current too.
 - **The same file elsewhere**: the breadcrumb menu marks worktrees in which this file differs; *Compare with* shows the difference, like the commit sheet.
 - **A protected default branch** (`architecture.md` §10.6): a sheet asks before Runa makes a worktree. It says why, suggests a name and shows the branch. `Create Worktree` is the default, `Stay on main` is beside it. The rule for each repository is in the context menu of its row: *Direct Changes on the Default Branch*.
 - **A change needs a place.** Typing on a different branch needs none. For an order (§15), Runa decides by the rules of `architecture.md` §10.3 and shows the decision before it starts, as one line above the chat field: *In a new worktree `runa/export-spec`* or *Here on `feature/export`*, with *Change*. Only when in doubt it asks first, in a sheet:

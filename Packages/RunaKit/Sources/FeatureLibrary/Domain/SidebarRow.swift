@@ -70,7 +70,8 @@ struct SidebarRowBuilder {
         let trees = worktrees[folder.id] ?? []
         let isOpen = !isMissing && (isFiltering || expanded.contains(id))
         let current = trees.first { $0.url.path == folder.currentWorktreePath } ?? trees.first
-        let status = trees.count > 1 ? nil : roots[(current?.url ?? folder.url).path]?.status
+        // With several worktrees, an open repository shows the status in their rows.
+        let status = trees.count > 1 && isOpen ? nil : roots[(current?.url ?? folder.url).path]?.status
         let head = SidebarRow(
             id: id, depth: 0, kind: .repository(folder, isMissing: isMissing, status: status),
             isExpanded: isMissing ? nil : isOpen)

@@ -7,7 +7,9 @@ import SwiftUI
 /// Where the document is: repository, worktree and path. The worktree part is the switcher.
 struct BreadcrumbBar: View {
     let model: AppModel
-    let document: DocumentID
+    let root: URL
+    /// `nil` on the page of a working copy.
+    let document: DocumentID?
     @State private var counterparts: [String: AppModel.Counterpart] = [:]
     /// The repository on the web.
     @State private var page: URL?
@@ -16,15 +18,15 @@ struct BreadcrumbBar: View {
     private var isOnGitHub: Bool { page?.host()?.hasSuffix("github.com") == true }
 
     private struct CompareKey: Equatable {
-        let document: DocumentID
+        let document: DocumentID?
         let worktrees: [Worktree]
         let isDirty: Bool
     }
 
-    private var folder: String { (document.path as NSString).deletingLastPathComponent }
+    private var folder: String { ((document?.path ?? "") as NSString).deletingLastPathComponent }
 
     var body: some View {
-        let place = model.library.location(of: document.root)
+        let place = model.library.location(of: root)
         let worktrees = place.flatMap { model.library.worktrees[$0.folder.id] }?.filter { !$0.isStale } ?? []
         HStack(spacing: 6) {
             if let place {
@@ -58,11 +60,16 @@ struct BreadcrumbBar: View {
         .font(.callout)
         .padding(.horizontal, 14)
         .padding(.vertical, 6)
-        .task(id: document.root) { page = place?.worktree == nil ? nil : await model.git.webPage(of: document.root) }
+        .task(id: root) { page = place?.worktree == nil ? nil : await model.git.webPage(of: root) }
         .task(id: CompareKey(document: document, worktrees: worktrees, isDirty: model.document.isDirty)) {
-            let result = await model.counterparts(of: document)
+            let result = await counterparts(of: document)
             if !Task.isCancelled { counterparts = result }
         }
+    }
+
+    private func counterparts(of document: DocumentID?) async -> [String: AppModel.Counterpart] {
+        guard let document else { return [:] }
+        return await model.counterparts(of: document)
     }
 
     private func menu(for worktree: Worktree, in folder: LibraryFolder, all: [Worktree]) -> some View {
