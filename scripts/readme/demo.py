@@ -166,7 +166,11 @@ git(harbor, "remote", "add", "origin", "https://github.com/example/harbor.git")
 # The last commit is not pushed.
 git(harbor, "update-ref", "refs/remotes/origin/main", "HEAD~1")
 git(harbor, "branch", "-q", "--set-upstream-to=origin/main", "main")
-git(harbor, "worktree", "add", "-q", "-b", "offline-queue", str(tree))
+git(harbor, "worktree", "add", "-q", "--no-track", "-b", "offline-queue", str(tree), "origin/main")
+write(tree / "docs/start.md", "# Get started\n\nInstall Harbor, then add your first job. You need no network.\n")
+commit(tree, "Say that the first job needs no network", "Ada Byron", 1, "17:10")
+write(tree / "AGENTS.md", "# AGENTS.md\n\nRead `specs/` first. Keep each change small.\n\nHarbor must work offline.\n")
+commit(tree, "Add the offline rule for agents", "Ada Byron", 1, "17:25")
 write(tree / "specs/offline.md", "# Offline\n\nHarbor works without a network.\n")
 write(harbor / "specs/delivery.md", DELIVERY_NOW)
 
@@ -174,6 +178,19 @@ write(lighthouse / "README.md", "# Lighthouse\n\nShows the state of all queues.\
 write(lighthouse / "specs/dashboard.md", "# Dashboard\n\nOne page, no settings.\n")
 git(lighthouse, "init", "-q", "-b", "main")
 commit(lighthouse, "Start", "Grace Hopper", 20, "10:00")
+git(lighthouse, "remote", "add", "origin", "https://github.com/example/lighthouse.git")
+# Two commits are on the server only.
+for number, subject in enumerate(["Add a filter", "Show the oldest job"]):
+    write(lighthouse / "specs/dashboard.md", f"# Dashboard\n\nOne page, no settings. {number}\n")
+    commit(lighthouse, subject, "Alan Turing", 1, f"1{number}:30")
+git(lighthouse, "update-ref", "refs/remotes/origin/main", "HEAD")
+git(lighthouse, "reset", "-q", "--hard", "HEAD~2")
+git(lighthouse, "branch", "-q", "--set-upstream-to=origin/main", "main")
+# The last look at the server was four minutes ago.
+for repository in [harbor, lighthouse]:
+    look = repository / ".git/FETCH_HEAD"
+    look.write_text("demo\n")
+    os.utime(look, (time.time() - 240, time.time() - 240))
 
 # The data of the app.
 ids = {name: str(uuid.uuid5(uuid.NAMESPACE_URL, name)).upper() for name in ["harbor", "lighthouse", "ask", "order"]}

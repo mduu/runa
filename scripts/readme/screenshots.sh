@@ -79,5 +79,7 @@ shot html --open "$H/README.md"
 shot rewrite --open "$H/specs/delivery.md" --show writing-tools
 shot terminal --open "$H/specs/delivery.md" --show terminal
 shot commit --open "$H/specs/delivery.md" --show commit
+shot page --open "$H/specs/architecture.md" --show folder
+shot pullrequest --open "$DEMO/trees/offline-queue/specs/offline.md" --show pull-request
 shot quickopen --open "$H/specs/architecture.md" --show quickopen
 echo "Done: $SHOTS"

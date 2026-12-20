@@ -65,6 +65,11 @@ extension AppModel {
         if isRequested || isProtected(place.folder) { await presentPullRequest(root, isRequested: isRequested) }
     }
 
+    /// For screenshots: without a look at GitHub.
+    func showPullRequestSheet(_ root: URL) {
+        Task { pullRequestRequest = await pullRequest(for: root) }
+    }
+
     private func presentPullRequest(_ root: URL, isRequested: Bool) async {
         guard knownPullRequest(for: root) == nil, let request = await pullRequest(for: root) else {
             if isRequested, knownPullRequest(for: root) == nil {
