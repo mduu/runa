@@ -1,0 +1,96 @@
+# Runa — Roadmap
+
+Working plan for V1. Each milestone is a vertical slice that ends in a runnable app and a commit on `main`. Ideas that are agreed but not scheduled live in [`backlog.md`](backlog.md).
+
+Status: ✅ done · 🚧 in progress · ⏳ open
+
+| # | Milestone | Status |
+|---|---|---|
+| C | Concept: project idea, architecture, UX, roadmap (extended on the same day by worktrees, Claude and the terminal) | ✅ |
+| M0 | Project skeleton: Xcode project, `RunaKit` package with the slices, lint, CI, scripts, `LICENSE`, `CONTRIBUTING.md` (all adapted from Sylvra); the app starts with an empty window | ⏳ |
+| M1 | Three checks before building on them: the editor engine, Mermaid in the text, and the limits of the Claude Code CLI (see below) | ⏳ |
+| M2 | Library: add and remove repositories and folders, their worktrees as a level (read from git, kept current), the tree of Markdown files per worktree (ignore rules from git), live updates from disk, remembered state; a selected file shows read-only | ⏳ |
+| M3 | Editor: live preview, source mode, lock, autosave, round trip rule with its tests, changes on disk (reload, banner), find, links between documents, images, code highlighting, frontmatter | ⏳ |
+| M4 | Diagrams: Mermaid in place, cache, light and dark, zoom window, errors | ⏳ |
+| M5 | Finding: ⌘K (files and commands), search in all folders, outline, back and forward | ⏳ |
+| M6 | Git: status in the tree and per worktree, commit sheet with the changes, pull with rebase, push, activity indicator, errors, rebase in progress | ⏳ |
+| M7 | Worktrees: the current worktree and switching, the same file in another worktree, creating worktrees in Runa's folder, where a change goes (policy as a tested table, the question when in doubt), registry and automatic cleanup, removing on a click | ⏳ |
+| M8 | Terminal: panel with tabs (SwiftTerm, setup from Sylvra), starts in the current worktree, clickable Markdown paths, *Open in Claude Code*, external terminal | ⏳ |
+| M9 | Claude: provider for the local CLI (from Sylvra), writing tools with proposals in place, chat with questions and orders, AI accent on changed parts, undo of an order, commit message draft, usage rings | ⏳ |
+| M10 | Files: new file and folder, rename, move, Trash; Reveal in Finder, Copy Path; `open -a Runa <file>` | ⏳ |
+| M11 | Polish and release: app icon, colours, animations, settings, performance targets, About with acknowledgements, Developer ID release, self-update, README screenshots | ⏳ |
+
+## M1 in detail
+
+M1 is small and comes early because M3 and M4 build on its answers. Its code lives in the app behind a debug menu and is replaced by the real slices later. Write the result of each check below under *Decisions taken autonomously*.
+
+### M1a — Editor engine
+
+Try [swift-markdown-engine](https://github.com/nodes-app/swift-markdown-engine) (pin an exact version) against `architecture.md` §6.3. It is taken if all of this holds:
+
+1. **Round trip**: every Markdown file of this repository and the fixtures load and save to the same bytes; changing one word changes only that word.
+2. **Real specs look right**: headings, nested lists, task lists, quotes, links, images, code blocks with highlighting, wide tables. Try this repository's specs and a few large ones (Sylvra's `ux.md`).
+3. **Fluid typing** in a document of 200 KB.
+4. **Swift 6**: our code builds without warnings; `@preconcurrency import` at most in the adapter.
+5. Read-only, find, link clicks, the context menu hook and theming from `DesignSystem` work.
+6. **Frontmatter** can be shown as a quiet block (`architecture.md` §19).
+
+If it fails on a point that cannot be worked around: build the editor on Mina's `MarkdownStyler` and `MarkdownTextView` instead (syntax dimmed, not hidden) and note what was given up. A web-based editor is not an option.
+
+### M1b — Mermaid in the text
+
+1. **Renderer**: flowchart, sequence, class, state, entity-relationship and Gantt fixtures render to a vector image through the hidden web view; light and dark; with the network blocked; the source passed as data.
+2. **Placement**, in this order of preference (`architecture.md` §7):
+   1. a seam in the engine for rendered fenced blocks — if it needs a change upstream, describe it and **ask the product owner** before opening an issue, a pull request or a fork;
+   2. an overlay on the block's frame;
+   3. the inspector and the zoom window only.
+3. Note the choice and what it means for `ux.md` §7; update that section.
+
+### M1c — Claude Code CLI
+
+Short runs with harmless prompts in a throwaway repository, the smallest model (`architecture.md` §11, §19):
+
+1. **Subscription**: a headless run works with the CLI's own login and no API key; note what the environment needs for that.
+2. **Markdown only**: find the CLI settings that let an order edit `*.md` inside one folder and nothing else, with no shell. Try to break out; note what holds.
+3. **Pre-images**: decide how Runa gets the text of a file from before an order touched it.
+4. **Streaming**: text and tool events arrive as they happen; the limit events for the usage rings are there.
+
+## Decisions by the product owner (2026-12-20)
+
+From the conversation in which the concept was written:
+
+- **Name**: Runa, in the family of Sylvra and Mina.
+- **Native Swift app.** No Tauri, no Electron.
+- **The editor runs in the app's own process.** Git and the rendering of Mermaid may run as separate processes.
+- **Live preview** is wanted; a full WYSIWYG editor is not needed.
+- **Mermaid** is required.
+- **Several repositories in one window**; no window per repository.
+- **No folder of its own inside a repository** (the `.obsidian` problem).
+- **Few features**: only what reading and editing specs needs.
+- **Simple git**: commit and pull with rebase.
+- **Notarized**, like its siblings: a missing notarization ruled out an existing app.
+- **Built by Claude Code** from these specs.
+
+Added the same day:
+
+- **A terminal as in Sylvra**, to get to the command line quickly and to use Claude for tasks.
+- **Claude in the app**: writing tools, and a chat to place orders such as writing a spec.
+- **Claude through the local CLI, without an API key**, so the user's own subscription is used.
+- **Worktrees are first class**: repositories are added, their worktrees show ad hoc (for example as a level below the repository) and can be chosen.
+- **Worktrees are short-lived and must not need manual cleanup.**
+- **Runa works out whether a change belongs in a worktree or directly on the current branch, and asks when in doubt.**
+
+## Assumptions of the concept
+
+Made while writing the concept, without a decision by the product owner. They are listed as open questions in [`projectidea.md`](projectidea.md) §10 and hold until answered: push as part of git, English UI, a public MIT repository, only `.md` and `.markdown`, the proposed colours and icon, documents opening editable. Two more that shape the daily use:
+
+- **Autosave** instead of explicit saving (`architecture.md` §6.2).
+- **Agents commit and push on `main` on their own** once lint and tests are green, as in Mina (`AGENTS.md`, *Git workflow*). This is about agents *building Runa*, not about Claude *inside Runa*, which never commits.
+- **The rules for where a change goes** and **for cleaning up** (`architecture.md` §10.3, §10.4) are a first proposal.
+- **An order may only edit Markdown** and run no commands (`architecture.md` §11.2).
+
+## Decisions taken autonomously
+
+Decisions made while building without the product owner present. Revisit when convenient.
+
+- *(none yet)*

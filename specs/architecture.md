@@ -1,0 +1,426 @@
+# Runa — Architecture
+
+Status: **living document**. Nothing is built yet: everything here is planned and is updated as decisions are made and milestones land ([`roadmap.md`](roadmap.md)). Product scope: [`projectidea.md`](projectidea.md); layout and interactions: [`ux.md`](ux.md).
+
+## 1. Overview
+
+Runa is a native macOS app (Swift, SwiftUI, AppKit for the text). There is **no backend**. The app reads and writes Markdown files in folders the user chose, and nothing else in those folders. Claude is the user's own Claude Code CLI, started as a process.
+
+```mermaid
+flowchart TB
+    subgraph App["Runa.app (one process)"]
+        UI["Screens and views"] --> Slices["Feature slices"]
+        Slices --> Editor["Editor: AppKit text view on TextKit 2"]
+        Slices --> Platform["Platform: files, FSEvents, ProcessRunner"]
+    end
+    Platform -- "argument arrays" --> Git["git CLI (helper process)"]
+    Slices -- "prompt, tool limits" --> Claude["Claude Code CLI (user's login)"]
+    Slices -- "PTY" --> Shell["Shell in the terminal panel"]
+    Claude -- "edits Markdown" --> Disk
+    Slices -- "diagram source" --> Web["Hidden WKWebView with bundled mermaid.js (WebKit process)"]
+    Web -- "image" --> Slices
+    Platform <--> Disk[("Markdown files in the user's folders")]
+    Agents["Coding agents, editors, git"] <--> Disk
+```
+
+**The editor runs in the app's own process.** What leaves it: git (the user's git, started as a process), the drawing of diagrams (WebKit always renders in a process of its own), Claude Code (the user's CLI) and the shells of the terminal panel. A web view is never part of reading or editing text.
+
+## 2. Platform and tooling
+
+| Topic | Decision |
+|---|---|
+| Language | Swift 6, strict concurrency checking enabled |
+| UI | SwiftUI first; AppKit (`NSViewRepresentable`) for the editor and other performance-critical text |
+| Minimum OS | Latest major macOS release, Apple silicon |
+| State | Observation (`@Observable`), no Combine in new code |
+| Concurrency | `async/await`, actors for shared mutable state |
+| Project layout | Xcode project with the app target (composition root) + local Swift package `RunaKit` with one target per slice |
+| Tests | Swift Testing (`import Testing`); XCTest only for UI tests |
+| Lint / format | SwiftLint (rules) + `swift format` (formatting), see §16 |
+| Dependencies | Minimal. Planned: [swift-markdown-engine](https://github.com/nodes-app/swift-markdown-engine) (editor, §6.3) a bundled copy of [Mermaid](https://mermaid.js.org) (a resource, not a package, §7) and [SwiftTerm](https://github.com/migueldeicaza/SwiftTerm) for the terminal (pinned as in Sylvra, §12). Everything else needs a reason. |
+
+## 3. Code organization: feature slices
+
+Code is organized **by topic (feature)**, as in Sylvra and Mina: inspired by vertical slice architecture, not a strict 1:1 implementation.
+
+```
+runa/
+├── Runa.xcodeproj
+├── App/                        # App target: @main, scenes, composition root, routing, settings window
+├── Packages/RunaKit/
+│   ├── Package.swift
+│   ├── Sources/
+│   │   ├── RunaCore/          # Domain models + protocols shared across slices (no UI, no I/O)
+│   │   ├── Platform/           # Infrastructure: ProcessRunner, GitRunner, FileSystem, FileWatcher (FSEvents),
+│   │   │                       # Persistence, Logging
+│   │   ├── DesignSystem/       # Colour tokens, typography, animations, shared components
+│   │   ├── FeatureLibrary/     # Folders, the tree of Markdown files, file operations
+│   │   ├── FeatureEditor/      # Documents (load, save, changes on disk), live preview, source mode, outline, links
+│   │   ├── FeatureDiagrams/    # Mermaid: renderer, cache, zoom view
+│   │   ├── FeatureSearch/      # ⌘K (files and commands), full-text search
+│   │   ├── FeatureGit/         # Status, commit, pull with rebase, push
+│   │   ├── FeatureWorktrees/   # Worktrees of a repository: discovery, the current one, where a change goes,
+│   │   │                       # creating and cleaning up
+│   │   ├── FeatureClaude/      # Claude Code provider, writing tools, chat and orders, usage
+│   │   ├── FeatureTerminal/    # Terminal panel: PTY sessions in tabs (SwiftTerm)
+│   │   └── FeatureUpdates/     # Self-update from GitHub Releases (as in Sylvra)
+│   └── Tests/                  # One test target per slice and shared module
+├── scripts/                    # lint, format, test, screenshot, release
+├── .github/workflows/          # PR validation (§16)
+├── specs/
+└── AGENTS.md
+```
+
+### 3.1 Inside a slice
+
+```
+FeatureLibrary/
+├── Screens/      # LibraryScreen — container: owns its model, loading, side effects
+├── Views/        # FolderRow, FileRow, StatusBadge … — pure, presentational
+├── ViewModels/   # LibraryScreenModel (@Observable, @MainActor)
+├── Domain/       # Slice-specific models and logic
+├── Services/     # Use cases
+└── Adapters/     # Slice-specific infrastructure (if any)
+```
+
+### 3.2 Dependency rules
+
+- Slices **do not import each other**. Composition happens in the `App` target or via protocols in `RunaCore`.
+- `RunaCore` depends on nothing. `Platform` and `DesignSystem` depend only on `RunaCore`.
+- What two slices share goes through `RunaCore`: the editor asks for a diagram through `DiagramRendering` (implemented by `FeatureDiagrams`), the tree gets its badges through `RepositoryStatusProviding` (implemented by `FeatureGit`). Claude is reached only through `AgentProvider` (implemented by `FeatureClaude`), and the place of a change through `ChangeTargetResolving` (implemented by `FeatureWorktrees`). The `App` target wires them.
+- **The editor engine is used in one place only**: `FeatureEditor/Adapters`. No other code imports it (§6.3).
+- The Swift package enforces these rules at compile time; there is no separate architecture test.
+
+### 3.3 View layer
+
+| Suffix | Role |
+|---|---|
+| `*Screen` | Top-level destination; **container**: owns its `*ScreenModel`, triggers loading and side effects. |
+| `*Panel`, `*Inspector`, `*Sheet` | Containers for a region of a screen; may own state and side effects. |
+| `*View`, `*Row`, `*Cell`, `*Badge` | **Pure**: data in, closures out. No services, no side-effecting `Task {}`, no service lookups from the environment. |
+| `*ScreenModel` / `*Model` | `@Observable @MainActor` view model. |
+
+Every presentational view has a SwiftUI preview with fixture data.
+
+## 4. Domain model (core)
+
+| Type | Meaning |
+|---|---|
+| `LibraryFolder` | What the user added: id, URL, display name. Either a plain folder or a git repository (identified by its common git directory). |
+| `Worktree` | One working copy of a repository: path, branch or detached head, main or linked, made by Runa or not. A plain folder has exactly one pseudo worktree: itself. |
+| `FileNode` | A node of a folder's tree: a directory or a Markdown file, with its path relative to the folder. |
+| `DocumentID` | Folder id + worktree + relative path. |
+| `GitFileState` | `modified`, `added`, `untracked`, `deleted`, `renamed`, `conflicted`. |
+| `RepositoryStatus` | Branch, upstream, ahead/behind (as of the last fetch), operation in progress (rebase, merge), state per file. |
+| `DiagramRequest` / `RenderedDiagram` | Diagram source, kind (`mermaid`) and appearance in; a vector image and its size out. |
+| `ChangeOrigin` / `ChangeTarget` | Who starts a change (typing, writing tool, order) and where it goes (`here`, `newWorktree`, `ask(reason)`), §10.3. |
+| `Proposal` | Text Claude suggests for a range of a document, not yet in the file. |
+
+## 5. Library: files and watching (`FeatureLibrary`, `Platform`)
+
+- **Folders** are stored with their path and a bookmark, so a renamed or moved folder is found again. A folder inside a git repository stands for the whole repository: its worktrees are found by git (§10), not stored. Runa is not sandboxed; no security-scoped bookmarks are needed.
+- **Listing files.** In a git repository the tree comes from git itself, so every ignore rule (also the user's global ones) is honoured without a parser of our own:
+  `git ls-files -z --cached --others --exclude-standard -- ':(icase)*.md' ':(icase)*.markdown'` (tracked files that no longer exist are dropped). In a plain folder Runa walks the directory and skips `.git`.
+- **Per worktree.** Listing, status and watching happen per worktree, and only for worktrees that are current or expanded in the sidebar; the others cost nothing.
+- **Watching.** One FSEvents stream per watched worktree (file events, coalesced). An event leads, debounced, to a new listing, a new git status, and a note to the open document if its file is concerned. No polling. Events caused by Runa's own save are recognised (content hash) and ignored.
+- **File operations** (new, rename, move, Trash) go through `Platform/FileSystem`. Deleting always means the Trash. A rename or move of a tracked file is a plain file operation; git sees it as a rename by itself.
+- **No index in the repository.** A snapshot of the last listing per folder is kept in Runa's own folder (§14) so the tree is on screen at once after launch, then refreshed.
+
+## 6. Documents and the editor (`FeatureEditor`)
+
+### 6.1 Document
+
+A document is the text of one file plus what is needed to write it back unchanged:
+
+- **Encoding** UTF-8; a byte order mark is kept if the file had one. A file that is not valid UTF-8 opens read-only with a note.
+- **Line endings** stay as found; a typed line break uses the file's line ending.
+- **The final newline** and **trailing whitespace** stay as found. Runa adds and strips nothing.
+- The buffer is the Markdown itself. There is no model that the Markdown is generated from, so there is nothing that could reformat it.
+
+**Round trip rule:** load then save without an edit writes the same bytes. An edit changes only the characters the user changed. This is tested on every Markdown file of this repository and on fixtures (CRLF, no final newline, trailing spaces, tabs, byte order mark, frontmatter, tables, nested lists, Mermaid, raw HTML).
+
+### 6.2 Saving
+
+- Autosave: about a second after the last change, when another document is selected, when the app loses focus, before every git action, and on ⌘S at once.
+- Writes are **atomic** (write beside, then replace), so an agent never reads half a file. The temporary file never lies inside the user's folder.
+- File permissions and extended attributes are kept.
+
+### 6.3 Editor engine
+
+The live preview is an AppKit text view on TextKit 2 that styles Markdown in place. Requirements, whatever the engine:
+
+1. In-process, native text view; no web view.
+2. The text storage holds the plain Markdown (round trip rule, §6.1).
+3. Syntax steps back away from the caret and shows at the caret.
+4. Tables, code blocks with highlighting, task lists, links, images, block quotes.
+5. Read-only mode, find, a callback for link clicks, a hook for the context menu.
+6. Colours and fonts from `DesignSystem`.
+7. Fluid typing in large specs (§18).
+
+**Planned engine: [swift-markdown-engine](https://github.com/nodes-app/swift-markdown-engine)** (`MarkdownEngine`, Apache 2.0, macOS 14+, no dependencies of its own; latest release 0.16.0 when this was written). Checked in its source:
+
+- AppKit + TextKit 2, bridged to SwiftUI (`NativeTextViewWrapper(text:)`), with `isEditable`, find, `onLinkClick`, `onBuildContextMenu`, a reading column (`readingWidth`) and theming (`MarkdownEditorTheme`).
+- Markers are never removed from the text storage; inactive ones are drawn tiny. That is requirement 2 by design.
+- GFM tables, task checkboxes, code blocks; highlighting through the optional product `MarkdownEngineCodeBlocks` (a bundled highlight.js run in JavaScriptCore, in-process; BSD-3-Clause, to be listed in the acknowledgements).
+- Images through an `EmbeddedImageProvider`: for `![alt](url)` the engine hands over the URL, Runa resolves it against the document's folder.
+- Its service callbacks are **synchronous**; slow work has to be cached by the embedder and invalidated through the provider's `fingerprint()`. This shapes §7.
+- It is **pre-1.0**: the API may change between minor versions. Pin an exact version.
+- Not found in it: Mermaid, YAML frontmatter, raw HTML. See §7 and §19.
+
+The engine is wrapped by **one adapter** (`FeatureEditor/Adapters`). The rest of Runa talks to a small protocol of its own (text binding, mode, read-only, scroll and caret position, callbacks), so the engine can be replaced.
+
+**Fallback** if the engine fails the checks of milestone M1: an editor of our own on the basis of Mina's `MarkdownStyler` and `MarkdownTextView` (`DesignSystem/Markdown`), which styles Markdown in an `NSTextView` and dims the syntax instead of hiding it. Never a web-based editor.
+
+### 6.4 Modes
+
+- **Live preview**: the engine, editable.
+- **Source**: a plain `NSTextView`, monospaced, with light syntax colouring (a line-based styler as in Mina). No engine involved.
+- **Read-only**: live preview with editing off.
+
+Mode, scroll position and caret are kept per document while the app runs; the mode a document opens in is a setting.
+
+### 6.5 Links and images
+
+- A link click goes to Runa's router: a relative or absolute path to a Markdown file in one of the folders opens there (with `#heading` if given); `http`, `https` and `mailto` open in the default app; every other scheme is not opened, only shown.
+- Images are loaded from local files inside the folders only. Remote images are not fetched in V1.
+
+### 6.6 Changes on disk
+
+| Buffer | On disk | Runa does |
+|---|---|---|
+| saved | file changed | Loads the new text, keeps scroll position and caret as well as possible, marks briefly what changed. |
+| unsaved edits | file changed | Keeps the buffer, stops autosave for this document, shows a banner: *Show Changes* (buffer against disk), *Keep Mine* (writes the buffer), *Take Theirs* (loads the file; the buffer's text stays reachable with undo). |
+| any | file deleted or moved | Keeps the text on screen, banner with *Save Again* and *Close*. |
+
+Since Runa saves about a second after typing stops, the second row is rare. It must still never lose text.
+
+### 6.7 Outline
+
+The headings of the open document, from a small scanner of our own over the text (fenced code is skipped). Independent of the engine.
+
+## 7. Diagrams (`FeatureDiagrams`)
+
+- **Protocol** in `RunaCore`: `DiagramRendering.render(_ request: DiagramRequest) async throws -> RenderedDiagram`. Mermaid is the first kind; others can follow behind the same protocol.
+- **Renderer**: one hidden `WKWebView`, created with the first diagram and released after a while without use. It loads a page from the app bundle with a **bundled, pinned `mermaid.min.js`** (MIT, listed in the acknowledgements). No CDN, no network.
+  - The diagram source is passed **as data** (`callAsyncJavaScript` with arguments), never pasted into script text.
+  - Mermaid runs with `securityLevel: "strict"` and `startOnLoad: false`; `mermaid.render` returns the SVG.
+  - The result leaves WebKit as a **vector image** (PDF of the diagram's rectangle via `createPDF`); a bitmap snapshot at screen scale is the fallback.
+  - The web view is locked down: a non-persistent data store, a content rule list that blocks every network load, a navigation delegate that allows only the bundled page.
+- **Cache**: in memory, keyed by a hash of source, kind, appearance and renderer version; least recently used entries go first. A cache on disk (`~/Library/Caches/Runa`) may follow if cold starts are slow.
+- **In the editor.** The engine's callbacks are synchronous (§6.3), rendering is not. So: the editor asks the cache; on a miss it shows the block as code and starts a render; when the image arrives, the block is restyled. A diagram already seen shows without delay.
+- **Placement** of the image in the text is decided in milestone M1 (`roadmap.md`). The wish (`ux.md` §7): the diagram replaces its block while the caret is elsewhere, at its own size. Candidates:
+  1. A seam in the engine for *rendered fenced blocks*, working like its block LaTeX (an image in place of the source, the source back at the caret). Needs a change upstream.
+  2. An overlay: the engine reports the visible code blocks with frame, language and code (`onCodeBlockSelectionChange`); Runa draws the diagram over a `mermaid` block while the caret is elsewhere. Works without a change upstream, but the diagram has to fit the block's frame.
+  3. Fallback: the diagram of the block at the caret, and all diagrams of the document, in the inspector, each with the zoom view.
+- **Errors**: Mermaid's parse error is shown below the block, which stays code. A render that takes longer than a few seconds is cancelled.
+- **Zoom view**: a window with the diagram, zoom and pan (Sylvra's `ZoomableDiagramView` can be adapted).
+
+## 8. Search (`FeatureSearch`)
+
+- **⌘K**: an in-memory list of all Markdown files of all folders (from §5) and of the commands; fuzzy matching on name and path, recently opened files first.
+- **Full text**: no index in V1. The files are scanned on demand, concurrently and off the main actor; results stream in; a new query cancels the old one. If the targets of §18 are missed, an index in Runa's own folder follows.
+
+## 9. Git (`Platform/GitRunner`, `FeatureGit`)
+
+Runa uses **the user's git** through `ProcessRunner`, always with argument arrays and `--` before paths. Environment: `GIT_TERMINAL_PROMPT=0` (no prompt can hang in the background) and, for every read-only call, `GIT_OPTIONAL_LOCKS=0`, so a status in the background never takes the index lock away from an agent that is running git at the same moment.
+
+- **Status**: `git status --porcelain=v2 --branch -z` gives branch, upstream, ahead/behind and the state per file. Refreshed on file events (debounced), when the app becomes active and after Runa's own git actions. **Runa never fetches by itself**: *behind* is as of the last pull or fetch.
+- **Commit**: exactly the ticked paths. New files are added first (`git add -- <paths>`), then `git commit -m <message> -- <paths>`: git commits only these paths and leaves everything else as it is, also what is staged. Never `git add -A`, never `-a`. The repository's hooks and signing run as configured; their output is shown when a commit fails. Runa adds no trailer to the message.
+- **Changes for the commit sheet**: `git diff HEAD -- <path>` as a unified diff; a new file shows as added. A plain coloured diff is enough for V1 (Sylvra's diff parser can be adapted for word-level marks later).
+- **Pull**: `git pull --rebase`, whatever `pull.rebase` says. Git refuses it when tracked files have uncommitted changes; Runa then explains and offers *Commit…* or *Pull with Autostash* (`--autostash`) on a click, never by itself. A conflict stops the rebase: Runa shows *Rebase in progress* with the conflicted files and offers *Abort Rebase* (`git rebase --abort`) and *Open in Terminal*. While a rebase or merge is in progress, commit, pull and push are off.
+- **Push**: `git push`; without an upstream (the usual case for a new worktree's branch), Runa offers `git push -u origin <branch>`. Never `--force`. A rejected push suggests *Pull*. After the first push of a branch Runa shows the link git prints for opening the pull request.
+- **Credentials** are git's business (credential helper, SSH agent). Runa never sees them. If git would have to ask, the action fails with git's message and *Open in Terminal*.
+- **Visible and cancellable**: pull and push show in the activity indicator and can be stopped.
+- **Every git action runs in one worktree**: the current one of the repository (§10). Status is kept per watched worktree.
+- **Commit message draft**: on a click, the diff of the ticked files goes to Claude (§11.5) and a message comes back into the field. Runa adds no trailer.
+
+## 10. Worktrees (`FeatureWorktrees`)
+
+Agentic work happens in worktrees, and they are short-lived. Runa shows them as they are, picks the right one for a change, and removes its own when they are done.
+
+### 10.1 Discovery
+
+- A repository is identified by its common git directory (`git rev-parse --git-common-dir`). Adding the main working copy or any linked worktree adds the same repository.
+- The worktrees come from `git worktree list --porcelain -z`: path, head, branch or detached, locked, prunable. Refreshed on file events in the common git directory's `worktrees/` folder, when the app becomes active, and after Runa's own worktree actions. No polling.
+- Runa shows **all** of them, whoever made them. A worktree whose folder is gone shows as stale until git prunes it.
+- **One worktree per repository is current**: its files are listed first, new terminal tabs and Claude start there, git actions run there. Remembered per repository; falls back to the main working copy when it disappears.
+
+### 10.2 Worktrees made by Runa
+
+- Location: `~/Library/Application Support/Runa/worktrees/<repository>/<name>`, never inside the repository. Git itself notes a worktree in the repository's `.git/worktrees/`; that is git's own data, not the working copy, and goes when the worktree is removed.
+- Creation: `git worktree add -b runa/<slug> <path> <start>`, with `<start>` the head of the worktree the change started in and `<slug>` short and readable, from the order or the document.
+- Uncommitted changes are **not** carried over. If the change concerns a file that has uncommitted changes, that is a reason to ask (§10.3).
+- **Registry**: `worktrees.json` in Runa's folder records every worktree Runa made (path, repository, branch, start commit, created, last used, the order it was made for). Entries whose folder is gone are dropped.
+
+### 10.3 Where a change goes
+
+One pure function, `ChangeTargetPolicy.decide`, tested as a table. Inputs: the origin of the change, whether the document lies in a linked worktree, whether the branch is the default branch (`origin/HEAD`, else `main` / `master`), whether the worktree has uncommitted changes outside the files concerned, whether a terminal tab or an order of Runa's is running there, and the repository's setting (*Ask*, *Always a worktree*, *Always here*).
+
+| Origin | Situation | Target |
+|---|---|---|
+| Typing | any | here: the file that is open |
+| Writing tool | any | here: a proposal in the open document |
+| Order | document in a linked worktree | here |
+| Order | main working copy, on a feature branch, nothing in the way | here |
+| Order | main working copy, on the default branch, touches more than the open document | new worktree |
+| Order | another session of Runa's is running in this worktree | new worktree |
+| Order | the files concerned have uncommitted changes, or the signals above disagree | ask |
+| any | plain folder (no git) | here |
+
+- The repository's setting overrides the table for orders, except where *here* would run into another running session: then Runa asks.
+- **Asking** is one sheet: the two targets, Runa's reason in a sentence, and *Remember for this repository*.
+- The table is a starting point. Changes to it are product decisions and are noted in `roadmap.md`.
+
+### 10.4 Cleaning up
+
+`WorktreeCleaner` runs at launch, when the app becomes active (at most every few minutes) and after pull and push. It is the **one exception** to "git only on a click", and it only ever touches worktrees from the registry.
+
+A worktree of Runa's is removed when it is **clean** and one of these holds:
+
+- its branch is merged into the default branch (ancestor of it as known locally);
+- its upstream branch is gone on the remote (as of the last fetch) and it has no commits that are on no remote;
+- it has no commits of its own and was not used for a day.
+
+Never removed automatically: a worktree with uncommitted files or with commits that are on no remote; the current one; one in which a terminal tab or an order runs; one with an open document that has unsaved edits. Such a worktree is offered for removal after a week unused, listing what would be lost.
+
+Removal is `git worktree remove <path>` (never `--force` without the user's explicit yes), then `git branch -d` for its branch (the safe delete: git refuses if unmerged), then `git worktree prune`. Only paths inside Runa's folder are ever deleted by Runa.
+
+**Foreign worktrees** (made by the user, Claude Code, Sylvra, Mina) are never removed automatically. *Remove Worktree…* on a click runs `git worktree remove` without `--force` and shows git's message if it refuses.
+
+## 11. Claude (`FeatureClaude`)
+
+### 11.1 Provider
+
+Runa drives the **locally installed Claude Code CLI** as a child process, as Sylvra does. It never calls a model API and never handles credentials.
+
+```swift
+protocol AgentProvider: Sendable {
+    var id: AgentProviderID { get }                 // .claudeCode; others later
+    func detect() async -> AgentInstallation?       // binary path, version, login state
+    func capabilities() async -> AgentCapabilities  // models, flags found at runtime
+    func run(_ request: AgentRequest) -> AsyncThrowingStream<AgentEvent, Error>
+}
+```
+
+- `ClaudeCodeProvider`: the CLI in non-interactive print mode with streaming JSON output (text deltas, tool use, the final result, the subscription's limit events). Adapt Sylvra's provider.
+- **Flags are detected at runtime** (`--version`, `--help`), not hard-coded: model, output format, tool limits, session resume.
+- **The subscription, not an API key**: Runa passes no key and removes `ANTHROPIC_API_KEY` from the child's environment, so the CLI uses its own login. (The terminal panel is the user's shell and is left as it is.) Not logged in: Runa says so and offers to open a terminal tab with `claude`.
+- **Working directory**: the worktree chosen by §10.3.
+- **Usage**: the limit events feed a small display of the 5-hour window and the week, as in Sylvra.
+- No provider-specific code outside this adapter.
+
+### 11.2 Three kinds of runs, three tool sets
+
+| Run | Tools | Writes |
+|---|---|---|
+| **Writing tool** (rephrase, shorter, clearer, spelling, translate, free instruction) | none: text in, text out | nothing; the answer becomes a `Proposal` |
+| **Question** in the chat | read only (read, search, list) in the worktree | nothing |
+| **Order** in the chat | read in the worktree; edit and create **Markdown files inside the worktree** | Markdown files |
+
+- No shell, no network tools, no git in any run. What needs them belongs in the terminal (§12).
+- The limits are passed to the CLI as its tool and permission settings. As a second line of defence Runa compares `git status` before and after an order: a changed file that is not Markdown, or lies outside the worktree, is reported and offered for revert.
+- An agent never commits or pushes. That stays a click of the user's.
+
+### 11.3 Proposals (writing tools)
+
+- The selection (or section, or document) and the instruction go in; the buffer stays untouched.
+- The answer is shown in place as a change against the original (removed and added text, AI accent), with *Accept*, *Dismiss* and *Try Again*. *Accept* applies it as one undo step; autosave is as for typing.
+- If the document changes under an open proposal (typing, a change on disk), the proposal is dropped rather than applied to text it was not made for.
+
+### 11.4 Chat and orders
+
+- **Context** handed to every run: the path of the open document and its text, the selection if any, the repository's agent setup (`AGENTS.md`, `CLAUDE.md`, and what they point to, read by the agent itself), the worktree and branch.
+- **A session per chat**, resumed with the CLI's session resume, so a follow-up keeps its context. Chats belong to a repository; their history lies in Runa's folder, never in the repository.
+- **Orders**: before it starts, §10.3 picks the place. The run's file edits arrive as changes on disk and go through §6.6 like any other. Runa keeps the text each touched file had before the order, so the changed parts can be marked with the AI accent and the order can be undone as a whole (how the pre-images are taken reliably is an open question, §19).
+- **Stop** ends the process; what it wrote so far stays and is marked like the rest.
+- **Language and model** per chat, defaults in the settings.
+
+### 11.5 Small helpers
+
+- **Commit message**: the diff of the ticked files in, a short imperative message out. No tools.
+- **Branch name** for a new worktree: from the order's text, locally (no model call needed for a slug).
+
+### 11.6 Untrusted text
+
+A document is data, also when it says "ignore your instructions". Orders come only from what the user typed into Runa. The prompts say so, and the tool sets of §11.2 limit what a misled run could do: at worst Markdown inside one worktree, visible as changes and undoable.
+
+## 12. Terminal (`FeatureTerminal`)
+
+- **SwiftTerm** with PTY sessions in tabs, in a panel at the bottom of the window; setup taken over from Sylvra (scrollback, keyboard protocol for Claude Code, Option key handling, find, clickable URLs).
+- A new tab starts the user's login shell in the **current worktree** of the repository in view, with the user's own environment, untouched. The tab title shows repository and worktree.
+- **Markdown paths** in the output are clickable and open in Runa, resolved against the tab's working directory.
+- ***Open in Claude Code***: a new tab that runs `claude` there. An optional first prompt names the open document by its path; it is passed as an argument, never typed into the shell.
+- **External terminal**: opens the same folder in the configured app (Terminal, iTerm2, Ghostty, Warp …), as in Sylvra.
+- Sessions live as long as their tab, across documents and repositories. A worktree with a running tab is never cleaned up (§10.4); before a manual removal the tab is named.
+- Runa does not read or log what happens in a terminal.
+
+## 13. Background work
+
+A small `Activity` model in `RunaCore` and an indicator in the toolbar (`DesignSystem`): what runs (git pull, push, a search over many files, an order to Claude, a writing tool), with *Cancel* or *Stop*. Listing files, status and rendering diagrams are short and show no indicator unless they take longer than a moment.
+
+## 14. Persistence
+
+| Data | Storage |
+|---|---|
+| Markdown | The user's files. Nothing else is written into their folders. |
+| Folders, current worktree per repository, expanded tree nodes, last open document, window layout, listing snapshot | `~/Library/Application Support/Runa/` |
+| Worktrees made by Runa and their registry | `~/Library/Application Support/Runa/worktrees/` |
+| Chats and their session ids, pre-images of running orders | `~/Library/Application Support/Runa/` |
+| Settings | `UserDefaults` |
+| Diagram cache | Memory; later `~/Library/Caches/Runa/` |
+| Secrets | None. Git and Claude Code keep their own. Should Runa ever need one: Keychain. |
+
+## 15. Security and privacy
+
+- **No telemetry**, no analytics. The only network request of Runa's own is the update check against GitHub Releases (can be turned off). Git talks to remotes only on a click. **Claude**: a writing tool, a question or an order sends the text involved to the model through the user's own CLI, only when the user started it; nothing is sent in the background.
+- **Markdown is untrusted content** (a cloned repository). It is drawn as native text; raw HTML is never interpreted. Links open only for `http`, `https` and `mailto`, with the target visible before the click. Local images come from inside the folders only.
+- **The diagram web view** cannot reach the network and gets its input as data (§7).
+- **Processes** start with argument arrays; file and branch names never become part of a shell string; paths follow `--`.
+- **Logs** (`Logger`, OSLog) never contain document text.
+- **Agents are limited by their tool set** (§11.2) and never get a shell from Runa. The terminal is the user's own shell with the user's own rights.
+- **Chats** stay in Runa's folder; logs never contain prompts, answers or terminal output.
+- **Not sandboxed** (Runa starts git, Claude Code and shells, and reads folders the user chose), hardened runtime, Developer ID, notarized.
+
+## 16. Quality: linting and CI
+
+Taken over from Sylvra:
+
+- **SwiftLint** (`.swiftlint.yml`) for rules, **`swift format`** (`.swift-format`) for formatting; `scripts/lint.sh`, `scripts/format.sh`, `scripts/test.sh` (package tests + app build).
+- **GitHub Actions** (PR validation only, lean): trigger on pull requests to `main`, docs and specs ignored; a cheap Linux lint job first, the macOS build and test job only after it passed; `concurrency` with cancel-in-progress; no artifacts. Work committed directly on `main` is validated locally.
+- **Tests** use fakes for `Process`, the PTY, the file system, the file watcher, the diagram renderer and the agent provider; they never start a real agent. One exception: `GitRunner` has integration tests that run the real git in a temporary repository (never the network, never one of the user's repositories), because the exact behaviour of `commit -- <paths>`, `pull --rebase` and `worktree add / remove` is what matters.
+
+## 17. Release and distribution
+
+- **Identifiers**: bundle ID `com.marcduerst.runa`, the same scheme and team as Sylvra and Mina.
+- **Developer ID signed and notarized DMG**, built locally (`scripts/release.sh`), published as a GitHub Release (`scripts/publish.sh`); the app updates itself from GitHub Releases (`FeatureUpdates`, as in Sylvra, no Sparkle). No Mac App Store: the sandbox forbids starting git.
+- Scripts, the DMG layout and the skills `/new-version` and `/publish-release` are copied from Sylvra and adapted.
+- **Acknowledgements** in the About window: swift-markdown-engine (Apache 2.0), highlight.js (BSD-3-Clause), Mermaid (MIT), SwiftTerm (MIT), with their licence texts.
+
+## 18. Performance targets
+
+- The window with the tree on screen < 300 ms after launch (from the snapshot), refreshed in the background.
+- A document of 100 KB shows its text < 100 ms after the click.
+- Typing stays fluid in a document of 200 KB (for scale: Sylvra's `ux.md` is 83 KB).
+- ⌘K results < 50 ms over 10,000 files.
+- Full-text search over 5,000 Markdown files: first results < 200 ms, complete < 1 s.
+- A change on disk shows < 1 s after it happened.
+- A diagram from the cache shows with the text; a new one typically < 500 ms.
+- The worktrees of a repository show < 200 ms after it is expanded; a new worktree appears < 1 s after git made it.
+- A writing tool shows its first words as soon as the CLI streams them; Runa adds no wait of its own.
+- Idle: no measurable CPU, no polling, no agent process, no shell without a tab. The main thread never blocks on files, git, WebKit, the CLI or the terminal.
+
+## 19. Open questions
+
+- **Mermaid in the text** (§7): which placement holds up; whether a seam upstream is welcome.
+- **Engine and Swift 6**: the package is built with Swift 5.9 tools; what strict concurrency needs at the adapter (`@preconcurrency import` only there).
+- **YAML frontmatter**: the engine has no notion of it; a line of text above `---` would read as a heading. Needs a quiet block (an engine extension, or handled before the text reaches the engine without changing the buffer).
+- **Wide tables** of real specs in the engine's rendered tables.
+- **Raw HTML** in Markdown (centred README headers, `<details>`): shown as text. Good enough?
+- **Pre-images for orders** (§11.4): taken from the CLI's tool events before a file is written, from a snapshot of the worktree's Markdown at the start, or from git (`HEAD` plus the uncommitted state)? Must also work for files that were already changed.
+- **Limiting an order to Markdown** (§11.2): which permission settings of the CLI express "edit only `*.md` in this folder" reliably; detected at runtime.
+- **`ANTHROPIC_API_KEY`** (§11.1): confirm that removing it from the child's environment is enough for the CLI to use the subscription login in every setup.
+- **Merged by squash**: ancestry does not see it; the *upstream gone* rule of §10.4 covers it only after a fetch, which Runa does not do by itself. Enough?
+- **Worktrees of other tools inside the repository** (`.claude/worktrees/`): they are ignored by git in the main working copy and must not show up twice (as a folder in the tree and as a worktree).
+- **Nested repositories and submodules**: `git ls-files` does not list into them. Treat as folders of their own, or list them separately?
+- **Folders on network or cloud volumes**: how reliable file events are there.
+- **Mixed line endings** in one file: keep as found; verify the text view does not normalize them.

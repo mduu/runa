@@ -1,0 +1,33 @@
+# Xcode
+xcuserdata/
+*.xcuserstate
+*.hmap
+DerivedData/
+
+## App packaging
+*.ipa
+*.dSYM.zip
+*.dSYM
+
+## Playgrounds
+timeline.xctimeline
+playground.xcworkspace
+
+# Swift Package Manager
+# (Package.resolved is committed)
+.build/
+.swiftpm/
+
+# macOS
+.DS_Store
+
+# Obsidian
+.obsidian/
+.trash/
+
+# Claude Code (local settings and worktrees)
+.claude/settings.local.json
+.claude/worktrees/
+
+# Screenshots made by scripts/screenshot.sh
+docs/screenshots/
