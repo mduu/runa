@@ -227,7 +227,10 @@ public final class LibraryModel {
             return
         }
         missing.remove(folder.id)
-        let trees = await worktreeLister.worktrees(of: folder.url) ?? []
+        let found = await worktreeLister.worktrees(of: folder.url)
+        // A git call that failed or stopped says nothing. Without `.git`, the folder is a plain one now.
+        let isRepository = FileManager.default.fileExists(atPath: folder.url.appending(path: ".git").path)
+        let trees = found ?? (isRepository ? worktrees[folder.id] : nil) ?? []
         // The user may have removed the folder meanwhile.
         guard let latest = folders.first(where: { $0.id == folder.id }) else { return }
         if worktrees[folder.id] != trees { worktrees[folder.id] = trees }
@@ -237,7 +240,8 @@ public final class LibraryModel {
     private func refreshRoot(_ root: URL, isGit: Bool) async {
         async let paths = lister.files(in: root, isGit: isGit)
         async let status = isGit ? try? statusProvider.status(of: root) : nil
-        let state = RootState(paths: await paths, status: await status)
+        let known = isGit ? roots[root.path]?.status : nil
+        let state = RootState(paths: await paths, status: await status ?? known)
         // Equal states are not assigned: the sidebar would redraw for nothing.
         if roots[root.path] != state { roots[root.path] = state }
         if let status = state.status { onStatus?(root, Set(status.changes.map(\.path))) }

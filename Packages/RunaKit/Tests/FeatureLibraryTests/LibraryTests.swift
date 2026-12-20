@@ -94,6 +94,21 @@ private struct FakeStatus: RepositoryStatusProviding {
     }
 }
 
+/// Works until it is told to fail.
+private actor FlakyGit: WorktreeListing, RepositoryStatusProviding {
+    private let worktree: Worktree
+    private var fails = false
+
+    init(_ worktree: Worktree) { self.worktree = worktree }
+
+    func fail() { fails = true }
+    func worktrees(of folder: URL) async -> [Worktree]? { fails ? nil : [worktree] }
+    func status(of root: URL) async throws -> RepositoryStatus {
+        if fails { throw CancellationError() }
+        return RepositoryStatus(branch: "main")
+    }
+}
+
 private struct FakeLister: MarkdownListing {
     func files(in root: URL, isGit: Bool) async -> [String] { ["README.md", "specs/a.md"] }
 }
@@ -151,6 +166,32 @@ struct LibraryModelTests {
             return nil
         }
         #expect(current == ["x"])
+    }
+
+    /// A git call that fails or stops says nothing about the repository.
+    @Test(arguments: [true, false]) func aFailedLookKeepsWhatIsKnown(isCancelled: Bool) async throws {
+        let root = try temporaryFolder().canonical
+        let support = try temporaryFolder()
+        defer { for url in [root, support] { try? FileManager.default.removeItem(at: url) } }
+        try FileManager.default.createDirectory(at: root.appending(path: ".git"), withIntermediateDirectories: true)
+        let git = FlakyGit(Worktree(url: root, branch: "main", head: "1", isMain: true))
+        let model = LibraryModel(lister: FakeLister(), worktreeLister: git, statusProvider: git, directory: support)
+        await model.add(root)
+        let folder = try #require(model.folders.first)
+        #expect(model.currentWorktree(of: folder)?.branch == "main" && model.roots[root.path]?.status != nil)
+
+        await git.fail()
+        let refresh = Task {
+            if isCancelled { withUnsafeCurrentTask { $0?.cancel() } }
+            await model.refreshAll()
+        }
+        await refresh.value
+        #expect(model.currentWorktree(of: folder)?.branch == "main" && model.roots[root.path]?.status != nil)
+
+        // Without `.git`, it is a plain folder now.
+        try FileManager.default.removeItem(at: root.appending(path: ".git"))
+        await model.refreshAll()
+        #expect(model.currentWorktree(of: folder) == nil && model.roots[root.path]?.status == nil)
     }
 
     @Test func foldersAreSortedByNameUntilTheUserMovesOne() async throws {

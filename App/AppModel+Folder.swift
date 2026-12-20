@@ -60,7 +60,10 @@ extension AppModel {
     func setAutoFetch(_ isOn: Bool) {
         autoFetch?.cancel()
         autoFetch = nil
-        guard isOn, isLibraryStarted, defaults.object(forKey: AppSettings.autoFetch) as? Bool ?? true else { return }
+        // `bool` also reads an argument of the command line. Without a value, it is on.
+        let isAllowed =
+            defaults.object(forKey: AppSettings.autoFetch) == nil || defaults.bool(forKey: AppSettings.autoFetch)
+        guard isOn, isLibraryStarted, isAllowed else { return }
         autoFetch = Task {
             while !Task.isCancelled {
                 let delay = AutoFetch.delay(last: lastAutoFetch, now: .now)
@@ -69,9 +72,12 @@ extension AppModel {
                     continue
                 }
                 lastAutoFetch = .now
-                await git.fetchQuietly(repositories)
-                await library.refreshAll()
-                lastLookCount += 1
+                // Runa can go to the back now. That ends the wait for the next time, not this look.
+                await Task {
+                    await git.fetchQuietly(repositories)
+                    await library.refreshAll()
+                    lastLookCount += 1
+                }.value
             }
         }
     }
