@@ -12,6 +12,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         signal(SIGPIPE, SIG_IGN)
         updateMenusBeforeShortcuts()
         TerminalNotifier.shared.start()
+        DisplaySetupMonitor.shared.start()
         NotificationCenter.default.addObserver(
             self, selector: #selector(windowCameToFront), name: NSWindow.didBecomeMainNotification, object: nil)
         let stored = UserDefaults.standard.string(forKey: AppSettings.appearance) ?? ""

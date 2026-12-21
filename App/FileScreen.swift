@@ -13,21 +13,23 @@ struct FileScreen: View {
     @Environment(\.dismiss) private var dismiss
     @AppStorage(AppSettings.fontSize) private var fontSize = AppSettings.defaultFontSize
     @AppStorage(AppSettings.columnWidth) private var columnWidth = AppSettings.defaultColumnWidth
-    @AppStorage("terminal.height") private var terminalHeight = TerminalPreferences.defaultHeight
+    /// The layout of the panels for the connected screens.
+    private let displays = DisplaySetupMonitor.shared
 
     var body: some View {
         VStack(spacing: 0) {
             document.frame(maxWidth: .infinity, maxHeight: .infinity)
             if model.terminal.isPresented {
-                TerminalDivider(height: $terminalHeight)
-                TerminalPanel(model: model.terminal).frame(height: terminalHeight)
+                TerminalDivider(
+                    height: Binding(get: { displays.terminalHeight }, set: { displays.setTerminalHeight($0) }))
+                TerminalPanel(model: model.terminal).frame(height: displays.terminalHeight)
             }
         }
         .frame(minWidth: 420, minHeight: 320)
         .inspector(isPresented: $model.isInspectorPresented) {
-            InspectorPanel(model: model) { FileClaudeInspector(model: model) }
-                .inspectorColumnWidth(min: 220, ideal: 300, max: 520)
+            InspectorPanel(model: model) { FileClaudeInspector(model: model) }.rememberedColumn(.inspector)
         }
+        .id(displays.setup)
         .containerBackground(RunaColor.surfacePrimary, for: .window)
         .toolbarBackground(RunaColor.surfacePrimary, for: .windowToolbar)
         .toolbarBackgroundVisibility(.visible, for: .windowToolbar)

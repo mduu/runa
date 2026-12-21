@@ -214,3 +214,8 @@ Pull requests (2026-12-20, on request of the product owner):
 - **The draft by Claude needs a click**, as for commit messages (product rule 13).
 
 Terminal like Sylvra's (2026-12-20, on request of the product owner): find, Claude tabs after a restart, a notification, all settings and the height of 400 pt. Not taken over: the custom tools and the panel with all commands.
+
+Layout per screen setup (2026-12-21, on request of the product owner, as in Sylvra and Mina): the frame of the main window, the widths of the sidebar and the inspector, if they are open, and the height of the terminal.
+
+- **Runa removes SwiftUI's own sidebar width** (`NSSplitView Subview Frames main, …`) before it builds the columns. Otherwise the width of the last setup wins.
+- **The inspector of the main window opens as it was in this setup.** Before, it was always closed at the start. A window of a file keeps its own frame and opens without the inspector.

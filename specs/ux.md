@@ -121,7 +121,8 @@ flowchart LR
 
 - **A file outside the folders** has a window of its own: the document, the inspector and the terminal. There is no sidebar, no breadcrumb and no git. The title shows the name and the folder. Toolbar: `file.md   [Live | Source] [Lock]   [◎ usage] [✦ ▾] [>_] [Inspector]`. The menus act on the window in front.
 - **One document per window.** More windows and native window tabs (⌘T) for side by side. No tab bar of our own in V1.
-- **Remembered**: the sidebar width, expanded nodes, the open document and its position, per window.
+- **Remembered**: expanded nodes, the open document and its position, per window.
+- **Remembered per screen setup** (the laptop alone, the laptop with a monitor, two monitors …): the frame of the main window, the widths of the sidebar and the inspector, if they are open, and the height of the terminal. When the user connects or disconnects a monitor, Runa applies the layout of the new setup. A new setup starts with the values of the last one, but without a window frame. A window of a file keeps its own frame.
 
 ## 5. Library (sidebar)
 

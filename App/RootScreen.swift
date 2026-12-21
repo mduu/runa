@@ -15,25 +15,29 @@ struct RootScreen: View {
     @Bindable var model: AppModel
     @AppStorage(AppSettings.fontSize) private var fontSize = AppSettings.defaultFontSize
     @AppStorage(AppSettings.columnWidth) private var columnWidth = AppSettings.defaultColumnWidth
-    @AppStorage("terminal.height") private var terminalHeight = TerminalPreferences.defaultHeight
+    /// The layout of the panels for the connected screens.
+    private let displays = DisplaySetupMonitor.shared
 
     var body: some View {
-        NavigationSplitView {
-            sidebar.navigationSplitViewColumnWidth(min: 200, ideal: 280, max: 480)
+        NavigationSplitView(columnVisibility: sidebarVisibility) {
+            sidebar.rememberedColumn(.sidebar)
         } detail: {
             VStack(spacing: 0) {
                 documentArea.frame(maxWidth: .infinity, maxHeight: .infinity)
                 if model.terminal.isPresented {
-                    TerminalDivider(height: $terminalHeight)
-                    TerminalPanel(model: model.terminal).frame(height: terminalHeight)
+                    TerminalDivider(height: terminalHeight)
+                    TerminalPanel(model: model.terminal).frame(height: displays.terminalHeight)
                 }
             }
             .frame(minWidth: 420)
         }
         .inspector(isPresented: $model.isInspectorPresented) {
-            InspectorPanel(model: model) { ClaudeInspector(model: model) }.inspectorColumnWidth(
-                min: 220, ideal: 300, max: 520)
+            InspectorPanel(model: model) { ClaudeInspector(model: model) }.rememberedColumn(.inspector)
         }
+        // Other screens: build the columns again with the widths remembered for them.
+        .id(displays.setup)
+        .onChange(of: displays.setup, initial: true) { model.isInspectorPresented = displays.isInspectorShown }
+        .onChange(of: model.isInspectorPresented) { _, isShown in displays.setInspectorShown(isShown) }
         .containerBackground(RunaColor.surfacePrimary, for: .window)
         .toolbarBackground(RunaColor.surfacePrimary, for: .windowToolbar)
         .toolbarBackgroundVisibility(.visible, for: .windowToolbar)
@@ -149,6 +153,16 @@ struct RootScreen: View {
         }
     }
 
+    private var sidebarVisibility: Binding<NavigationSplitViewVisibility> {
+        Binding(
+            get: { displays.isSidebarShown ? .all : .detailOnly },
+            set: { displays.setSidebarShown($0 != .detailOnly) })
+    }
+
+    private var terminalHeight: Binding<Double> {
+        Binding(get: { displays.terminalHeight }, set: { displays.setTerminalHeight($0) })
+    }
+
     private var folderName: String? {
         model.openFolder.map { model.library.location(of: $0)?.folder.name ?? $0.lastPathComponent }
     }
@@ -241,7 +255,7 @@ struct TerminalDivider: View {
                     .onChanged { value in
                         let begin = start ?? height
                         start = begin
-                        height = min(max(120, begin - value.translation.height), 700)
+                        height = begin - value.translation.height
                     }
                     .onEnded { _ in start = nil })
     }
