@@ -117,7 +117,9 @@ public struct SystemUpdateInstaller: UpdateInstalling {
         } catch {
             throw UpdateError.install(error.localizedDescription)
         }
-        NSApplication.shared.terminate(nil)
+        // Not from inside this task: the app's delegate answers `terminateLater` and replies from a new main-actor
+        // task. AppKit waits for that reply in a run loop that does not start a main-actor task while this one runs.
+        NSApplication.shared.perform(#selector(NSApplication.terminate(_:)), with: nil, afterDelay: 0)
     }
 
     public func discard(_ preparedApp: URL) { try? FileManager.default.removeItem(at: preparedApp) }
