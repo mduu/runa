@@ -9,6 +9,8 @@ Runa is a native macOS app to **find, read, edit and commission the Markdown tha
 
 In agentic coding, Markdown is source: specs, architecture notes, `AGENTS.md`, skills, roadmaps. Agents write much of it, and they read all of it. The human's part is to read it carefully, judge it and correct it, many times a day and in several repositories. Runa is built for exactly that step: the right file in seconds, shown like the finished page, changed in place or by an order to Claude, in the right worktree, committed with a click. A terminal is at hand for everything else.
 
+**What makes Runa different** (product owner, 2026-12-21): most Markdown tools are made to keep documents. Runa is made for the Markdown that lives in a source code repository, next to the code. A change to a spec goes the same way as a change to the code: on a branch or in a worktree, with a commit, a push and a pull request.
+
 Runa is **not a notes app** (no vault, no plugins, no graph), **not a Git client** (no merging, and history only for the open file) and **not an IDE** (it shows Markdown, not code). It is the sibling of [Sylvra](https://github.com/mduu/sylvra) and [Mina](https://github.com/mduu/mina) and follows their conventions.
 
 ## 2. Problem

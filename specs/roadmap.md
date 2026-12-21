@@ -87,6 +87,7 @@ Later on the same day:
 
 2026-12-21:
 
+- **What makes Runa different**: Runa is made for the Markdown in a source code repository, next to the code, and a change to it goes the same way as a change to the code. Other Markdown tools are made to keep documents. This comes first in the README and in the vision (`specs/projectidea.md` §1).
 - **Tidy up by itself**: a setting, off by default, so Runa asks first. When it is on, Runa removes its finished worktrees and the local branches that are merged and gone on the server, without a question, and tells what it removed. Runa looks also after each automatic fetch, because it can run for a long time without a restart. Rule 11 is "no full Git client": git that keeps a product owner's repository in order is allowed.
 
 ## Assumptions of the concept
