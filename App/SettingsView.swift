@@ -20,6 +20,7 @@ struct SettingsView: View {
     @State private var defaultApp = DefaultApp()
     @AppStorage(UpdateModel.automaticKey) private var looksForUpdates = true
     @AppStorage(AppSettings.autoFetch) private var fetchesByItself = true
+    @AppStorage(AppSettings.tidyUp) private var tidiesUp = false
     @AppStorage(TerminalPreferences.settingsTabKey) private var tab = "general"
 
     var body: some View {
@@ -102,7 +103,20 @@ struct SettingsView: View {
         ForEach(ClaudeModels.all, id: \.self) { Text(verbatim: $0.capitalized).tag($0) }
     }
 
-    private var worktreeList: some View {
+    @ViewBuilder private var worktreeList: some View {
+        Section {
+            Toggle("Tidy up by itself", isOn: $tidiesUp)
+                .onChange(of: tidiesUp) { _, isOn in
+                    if isOn { Task { await worktrees.findFinished(isRequested: true) } }
+                }
+            Text(
+                """
+                Runa removes its finished worktrees, and local branches that are merged and gone on the server. \
+                Nothing is lost. Off: Runa asks first.
+                """
+            )
+            .font(.callout).foregroundStyle(.secondary)
+        }
         Section("Made by Runa") {
             WorktreeRecordsView(
                 records: worktrees.records, finished: worktrees.finished, isWorking: worktrees.isWorking,

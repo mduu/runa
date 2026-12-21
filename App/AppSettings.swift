@@ -17,6 +17,8 @@ enum AppSettings {
     static let mainBranchRules = "worktrees.mainBranchRules"
     static let refusingRepositories = "worktrees.refusingRepositories"
     static let autoFetch = "git.autoFetch"
+    /// Off: Runa asks before it removes a finished worktree.
+    static let tidyUp = "worktrees.tidyUp"
     static let pullRequests = "git.pullRequests"
     static let recentDocuments = "recentDocuments"
 

@@ -214,12 +214,17 @@ struct WorktreeBar: View {
     }
 }
 
-/// Asks before Runa removes its finished worktrees.
+/// Asks before Runa removes its finished worktrees, or tells what Runa tidied up by itself.
 struct FinishedWorktreesBar: View {
     let model: WorktreesModel
 
     var body: some View {
         let finished = model.finished
+        if !model.tidied.isEmpty {
+            BannerView(symbol: "checkmark.circle", message: tidiedMessage(model.tidied)) {
+                Button("OK") { model.dismissTidied() }
+            }
+        }
         if !finished.isEmpty {
             BannerView(symbol: "checkmark.circle", message: message(finished.map(\.branch))) {
                 if model.isWorking { StepRing(size: 16) }
@@ -230,6 +235,16 @@ struct FinishedWorktreesBar: View {
                 .disabled(model.isWorking)
             }
         }
+    }
+
+    private func tidiedMessage(_ tidied: WorktreesModel.Tidied) -> LocalizedStringKey {
+        let worktrees = tidied.worktrees.formatted(.list(type: .and))
+        let branches = tidied.branches.formatted(.list(type: .and))
+        if tidied.branches.isEmpty { return "Runa removed finished worktrees: \(worktrees). Nothing is lost." }
+        if tidied.worktrees.isEmpty {
+            return "Runa removed branches that are merged and gone on the server: \(branches). Nothing is lost."
+        }
+        return "Runa removed finished worktrees (\(worktrees)) and merged branches (\(branches)). Nothing is lost."
     }
 
     private func message(_ branches: [String]) -> LocalizedStringKey {

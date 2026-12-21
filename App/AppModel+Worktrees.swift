@@ -25,6 +25,8 @@ extension AppModel {
     func wireWorktrees() {
         worktrees.isInUse = { [weak self] in self?.isInUse($0) ?? true }
         worktrees.sessionCount = { [weak self] root in self?.sessions(in: root).count ?? 0 }
+        worktrees.tidiesByItself = { [weak self] in self?.defaults.bool(forKey: AppSettings.tidyUp) ?? false }
+        worktrees.repositories = { [weak self] in self?.repositories ?? [] }
         worktrees.afterChange = { [weak self] in
             await self?.library.refreshAll()
             self?.dropGoneDocuments()

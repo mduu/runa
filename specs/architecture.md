@@ -309,7 +309,9 @@ One pure function, `ChangeTargetPolicy.decide`, tested as a table. Inputs: the o
 
 ### 10.4 Cleaning up
 
-`WorktreesModel.findFinished` looks for finished worktrees at launch, when the app becomes active (at most every few minutes) and after commit, pull and push. It only looks at worktrees from the registry, and it **removes nothing**. The user answers: *Remove* or *Keep*. Before a removal, Runa looks at each worktree again, and one that is not finished anymore stays. After *Keep*, Runa does not ask for this worktree again.
+`WorktreesModel.findFinished` looks for finished worktrees at launch, when the app becomes active (at most every few minutes), after commit, pull and push, and after each automatic fetch (every 15 minutes while Runa is in front). It only looks at worktrees from the registry, and it **removes nothing**. The user answers: *Remove* or *Keep*.
+
+**Tidy up by itself** (a setting, off by default; product owner, 2026-12-21). When it is on, Runa does not ask. After each look, it removes the finished worktrees, except the ones that the user kept. Then it deletes the local branches that the server deleted (`[gone]` after a fetch) and that are an ancestor of the default branch, local or on `origin`. It never deletes the default branch or a branch that a worktree has checked out, and it uses `git branch -d`, so git refuses once more if a commit would be lost. A squash-merged branch stays for this reason. A banner tells what Runa removed until the user closes it. Before a removal, Runa looks at each worktree again, and one that is not finished anymore stays. After *Keep*, Runa does not ask for this worktree again.
 
 A worktree of Runa's is finished when it is **clean**, was not used for an hour, and one of these holds:
 

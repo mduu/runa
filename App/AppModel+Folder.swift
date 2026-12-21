@@ -42,7 +42,7 @@ extension AppModel {
     }
 
     /// The main working copies: what they fetch, all worktrees have.
-    private var repositories: [URL] {
+    var repositories: [URL] {
         library.folders.filter { library.worktrees[$0.id]?.isEmpty == false }.map(\.url)
     }
 
@@ -77,6 +77,8 @@ extension AppModel {
                     await git.fetchQuietly(repositories)
                     await library.refreshAll()
                     lastLookCount += 1
+                    // Runa can stay in front for days: the servers can have merged or deleted a branch meanwhile.
+                    findFinishedWorktrees(isRequested: true)
                 }.value
             }
         }

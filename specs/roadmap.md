@@ -85,6 +85,10 @@ Later on the same day:
 - **Runa can be the default app for `.md`.** A file outside the folders opens as in a simple Markdown app, with Claude and a terminal at the place of the file.
 - **The usage rings show as in Sylvra and Mina**, also before the first run.
 
+2026-12-21:
+
+- **Tidy up by itself**: a setting, off by default, so Runa asks first. When it is on, Runa removes its finished worktrees and the local branches that are merged and gone on the server, without a question, and tells what it removed. Runa looks also after each automatic fetch, because it can run for a long time without a restart. Rule 11 is "no full Git client": git that keeps a product owner's repository in order is allowed.
+
 ## Assumptions of the concept
 
 Made while writing the concept, without a decision by the product owner. They are listed as open questions in [`projectidea.md`](projectidea.md) §10 and hold until answered: push as part of git, English UI, a public MIT repository, only `.md` and `.markdown`, the proposed colours and icon, documents opening editable. Two more that shape the daily use:
