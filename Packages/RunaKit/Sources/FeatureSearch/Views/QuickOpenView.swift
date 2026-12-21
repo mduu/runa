@@ -114,14 +114,17 @@ public struct QuickOpenView: View {
 
     private func row(_ item: QuickOpenItem, isSelected: Bool) -> some View {
         HStack(spacing: 8) {
-            Image(systemName: item.symbol).foregroundStyle(.secondary).frame(width: 18)
+            Image(systemName: item.symbol)
+                .foregroundStyle(isSelected ? RunaColor.selectionDetail : .secondary).frame(width: 18)
             Text(item.title).lineLimit(1)
-            Text(item.detail).foregroundStyle(.secondary).lineLimit(1).truncationMode(.middle)
+                .foregroundStyle(isSelected ? RunaColor.selectionText : .primary)
+            Text(item.detail).lineLimit(1).truncationMode(.middle)
+                .foregroundStyle(isSelected ? RunaColor.selectionDetail : .secondary)
             Spacer(minLength: 0)
         }
         .padding(.horizontal, 8)
         .padding(.vertical, 5)
-        .background(isSelected ? RunaColor.brandTint : .clear, in: RoundedRectangle(cornerRadius: 6))
+        .background(isSelected ? RunaColor.selectionFill : .clear, in: RoundedRectangle(cornerRadius: 6))
         .contentShape(Rectangle())
         .accessibilityAddTraits(isSelected ? [.isButton, .isSelected] : .isButton)
     }

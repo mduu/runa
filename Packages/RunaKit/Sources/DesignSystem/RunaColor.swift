@@ -31,6 +31,11 @@ public enum RunaColor {
     public static let userAccentStart = dynamic(light: 0x2BB673, dark: 0x5ED89A)
     public static let userAccentEnd = dynamic(light: 0x17A2B8, dark: 0x4CC9D9)
 
+    /// The selected row of a list that is not a system list, as in ⌘K. The same in light and dark.
+    public static let selectionFill = Color(nsColor: NSColor(hex: SelectionPalette.fill))
+    public static let selectionText = Color(nsColor: NSColor(hex: SelectionPalette.text))
+    public static let selectionDetail = Color(nsColor: NSColor(hex: SelectionPalette.detail))
+
     public static let terminalBackground = dynamic(
         light: TerminalPalette.backgrounds[0], dark: TerminalPalette.backgrounds[1])
     public static let terminalForeground = dynamic(light: 0xE2F1F2, dark: 0xD5E6E8)
@@ -66,6 +71,13 @@ extension NSColor {
             srgbRed: CGFloat((hex >> 16) & 0xFF) / 255, green: CGFloat((hex >> 8) & 0xFF) / 255,
             blue: CGFloat(hex & 0xFF) / 255, alpha: 1)
     }
+}
+
+/// The colours of a selected row, as values, so that a test can check their contrast.
+public enum SelectionPalette {
+    public static let fill: UInt32 = 0x1E_6E78
+    public static let text: UInt32 = 0xFF_FFFF
+    public static let detail: UInt32 = 0xDD_EEF0
 }
 
 /// The 16 ANSI colours of the terminal, readable on its dark background.

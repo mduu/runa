@@ -38,4 +38,10 @@ struct TerminalPaletteTests {
             #expect(TerminalPalette.ansi[0] != background)
         }
     }
+
+    /// A selected row in ⌘K: title and detail reach WCAG AA (4.5) on the fill.
+    @Test func selectedRowIsReadable() {
+        #expect(contrast(SelectionPalette.text, SelectionPalette.fill) >= 4.5)
+        #expect(contrast(SelectionPalette.detail, SelectionPalette.fill) >= 4.5)
+    }
 }
