@@ -77,8 +77,9 @@ struct HistoryView: View {
                     .frame(width: 26, height: 26).background(UserAccent.prominentFill, in: Circle())
             },
             content: {
-                Text("Current Changes").font(.callout.weight(.medium))
-                Text("since the last commit").font(.caption).foregroundStyle(.secondary)
+                let ink = RowInk(isSelected: selection == .current)
+                Text("Current Changes").font(.callout.weight(.medium)).foregroundStyle(ink.primary)
+                Text("since the last commit").font(.caption).foregroundStyle(ink.secondary)
             }
         )
         .help("Show what is not committed yet (⌥⌘D)")
@@ -119,27 +120,27 @@ private struct CommitRow: View {
                 AuthorBadge(name: commit.author)
             },
             content: {
-                Text(verbatim: commit.subject).font(.callout).lineLimit(3)
+                Text(verbatim: commit.subject).font(.callout).lineLimit(3).foregroundStyle(ink.primary)
                 HStack(spacing: 6) {
                     Text(verbatim: commit.author).lineLimit(1)
                     Text(commit.date, format: .dateTime.hour().minute()).layoutPriority(1)
                     if isPushed == true {
-                        Image(systemName: "checkmark.icloud").foregroundStyle(RunaColor.gitAdded)
+                        Image(systemName: "checkmark.icloud").foregroundStyle(ink.color(RunaColor.gitAdded))
                             .accessibilityLabel("Pushed")
                             .help("Pushed: the server has this commit")
                     }
                     Spacer(minLength: 4)
                     if let added = commit.added, added > 0 {
-                        Text(verbatim: "+\(added)").foregroundStyle(RunaColor.gitAdded)
+                        Text(verbatim: "+\(added)").foregroundStyle(ink.color(RunaColor.gitAdded))
                     }
                     if let removed = commit.removed, removed > 0 {
-                        Text(verbatim: "−\(removed)").foregroundStyle(RunaColor.gitDeleted)
+                        Text(verbatim: "−\(removed)").foregroundStyle(ink.color(RunaColor.gitDeleted))
                     }
                 }
-                .font(.caption.monospacedDigit()).foregroundStyle(.secondary)
+                .font(.caption.monospacedDigit()).foregroundStyle(ink.secondary)
                 if isPushed == false || !main.isEmpty { chips }
                 if let old = commit.oldPath {
-                    Text("Renamed from \(old)").font(.caption).foregroundStyle(.secondary).lineLimit(1)
+                    Text("Renamed from \(old)").font(.caption).foregroundStyle(ink.secondary).lineLimit(1)
                         .truncationMode(.head)
                 }
             }
@@ -155,6 +156,8 @@ private struct CommitRow: View {
 }
 
 extension CommitRow {
+    fileprivate var ink: RowInk { RowInk(isSelected: isSelected) }
+
     private var chips: some View {
         HStack(spacing: 4) {
             ForEach(main) { mark in
@@ -170,7 +173,8 @@ extension CommitRow {
     }
 
     private func chip(_ title: LocalizedStringKey, symbol: String, color: Color) -> some View {
-        HStack(spacing: 4) {
+        let color = ink.color(color)
+        return HStack(spacing: 4) {
             Image(systemName: symbol).imageScale(.small)
             Text(title).lineLimit(1)
         }
@@ -207,7 +211,7 @@ private struct HistoryRow<Mark: View, Content: View>: View {
             }
             .padding(6)
             .background(
-                RunaColor.brandPrimary.opacity(isSelected ? 0.2 : isHovered ? 0.08 : 0),
+                isSelected ? RunaColor.selectionFill : RunaColor.brandPrimary.opacity(isHovered ? 0.08 : 0),
                 in: RoundedRectangle(cornerRadius: 9, style: .continuous)
             )
             .contentShape(Rectangle())
@@ -216,6 +220,15 @@ private struct HistoryRow<Mark: View, Content: View>: View {
         .onHover { isHovered = $0 }
         .accessibilityAddTraits(isSelected ? .isSelected : [])
     }
+}
+
+/// The text colours of a row: on the selection fill, every colour becomes light, so that it stays readable.
+private struct RowInk {
+    let isSelected: Bool
+
+    var primary: AnyShapeStyle { isSelected ? AnyShapeStyle(RunaColor.selectionText) : AnyShapeStyle(.primary) }
+    var secondary: AnyShapeStyle { isSelected ? AnyShapeStyle(RunaColor.selectionDetail) : AnyShapeStyle(.secondary) }
+    func color(_ color: Color) -> Color { isSelected ? RunaColor.selectionDetail : color }
 }
 
 /// The initials of an author. The same name always has the same colour.

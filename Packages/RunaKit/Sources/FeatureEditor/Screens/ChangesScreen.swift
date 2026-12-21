@@ -43,7 +43,7 @@ public struct ChangesScreen: View {
                 content(scroll)
             }
         }
-        .frame(maxWidth: .infinity, maxHeight: .infinity)
+        .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .top)
         .background(RunaColor.surfacePrimary)
         .task(id: Key(before: before, after: after)) {
             guard let before else {
@@ -110,7 +110,10 @@ public struct ChangesScreen: View {
             ContentUnavailableView(
                 "No changes", systemImage: "checkmark.circle",
                 description: Text(
-                    before == after ? "Both versions are the same." : "Only spaces or empty lines are different."))
+                    before == after ? "Both versions are the same." : "Only spaces or empty lines are different.")
+            )
+            // Without it, the page is centred and the header moves down.
+            .frame(maxWidth: .infinity, maxHeight: .infinity)
         } else {
             ProgressView().controlSize(.small).frame(maxWidth: .infinity, maxHeight: .infinity)
         }
