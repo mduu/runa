@@ -43,7 +43,13 @@ trap 'rm -f "$NOTES"' EXIT
   if [[ -n "$PREVIOUS" ]]; then
     echo "## Changes since $PREVIOUS"
     echo
-    git log --no-merges --format='- %s' "$RANGE" | grep -v -E '^- (Bump (version|build number)|README:)' || true
+    # Only what changes the app: no version bumps, and no commit that changes only docs (README, specs, pictures).
+    for commit in $(git log --no-merges --format=%H "$RANGE"); do
+      if git diff-tree --no-commit-id --name-only -r "$commit" |
+        grep -q -v -E '^(README\.md|specs/|docs/|assets/|.*\.md$)'; then
+        git log -1 --format='- %s' "$commit"
+      fi
+    done | grep -v -E '^- Bump (version|build number)' || true
   else
     echo "First published release. See the [README](https://github.com/mduu/runa#readme) for what Runa does."
   fi
