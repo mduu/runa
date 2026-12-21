@@ -180,7 +180,9 @@ extension CommitRow {
         }
         .font(.caption.weight(.medium)).foregroundStyle(color)
         .padding(.horizontal, 7).padding(.vertical, 2)
-        .background(color.opacity(0.14), in: Capsule())
+        // On the selection fill, a light fill would take the contrast of the text.
+        .background(isSelected ? .clear : color.opacity(0.14), in: Capsule())
+        .overlay { if isSelected { Capsule().strokeBorder(color.opacity(0.6)) } }
     }
 }
 

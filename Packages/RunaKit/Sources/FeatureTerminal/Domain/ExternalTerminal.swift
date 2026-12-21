@@ -35,6 +35,9 @@ public enum TerminalPreferences {
     /// Whether the left Option key is Meta (⌥B → ESC b) instead of typing the layout's characters. Off by default:
     /// on Swiss and German keyboards ⌥ types `~ @ [ ] { } |`. Arrows, Backspace and Enter are Meta with either.
     public static let leftOptionIsMetaKey = "terminal.leftOptionIsMeta"
+    /// The tab that the settings window shows, and the value of the terminal tab. The panel opens the settings there.
+    public static let settingsTabKey = "settings.tab"
+    public static let settingsTab = "terminal"
     /// Font size of the terminal panel in points.
     public static let fontSizeKey = "terminal.fontSize"
     /// Claude Code leaves out status lines in a lower terminal.

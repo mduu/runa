@@ -417,7 +417,8 @@ A document is data, also when it says "ignore your instructions". Orders come on
 - ***Open in Claude Code***: a new tab that runs `claude` there. An optional first prompt names the open document by its path; it is passed as an argument, never typed into the shell.
 - **External terminal**: opens the same folder in the configured app (Terminal, iTerm2, Ghostty, Warp …), as in Sylvra.
 - Sessions live as long as their tab, across documents and repositories. A worktree with a running tab is never cleaned up (§10.4); before a manual removal the tab is named.
-- **Claude tabs** (opened by Runa, or with *claude* in the title) are remembered in `terminal-sessions.json`: title and folder only. A restored tab has no process, so it does not protect a worktree from the cleanup.
+- Runa remembers **Claude tabs** (opened by Runa, or with a title that starts with *Claude Code*) in `terminal-sessions.json`: Runa's own title (`Claude · <folder>`) and the folder only. Runa never stores a title that a program in the terminal sets. Runa writes the file off the main actor, and only when a Claude tab opens or closes. A restored tab has no process, so it does not protect a worktree from the cleanup.
+- *Continue* runs `claude --continue`, which continues the last conversation of the folder. If more Claude tabs have the same folder, it runs `claude --resume`, and the user picks the conversation.
 - The bell of a Claude tab leads to a notification (`TerminalNotifier`) if Runa is not in front. It contains the name of the folder and no text of the terminal.
 - Runa does not read or log what happens in a terminal.
 
@@ -433,6 +434,7 @@ A small `Activity` model in `RunaCore` and an indicator in the toolbar (`DesignS
 | Folders, current worktree per repository, expanded tree nodes, last open document, window layout, listing snapshot | `~/Library/Application Support/Runa/` |
 | Worktrees made by Runa and their registry | `~/Library/Application Support/Runa/worktrees/` |
 | Chats and their session ids, pre-images of running orders | `~/Library/Application Support/Runa/` |
+| Claude tabs of the terminal: title and folder (§12) | `~/Library/Application Support/Runa/terminal-sessions.json` |
 | Settings | `UserDefaults` |
 | Diagram cache | Memory; later `~/Library/Caches/Runa/` |
 | Secrets | None. Git and Claude Code keep their own. Should Runa ever need one: Keychain. |

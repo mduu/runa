@@ -45,6 +45,8 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
 
     func applicationDidBecomeActive(_ notification: Notification) {
         TerminalNotifier.shared.clear()
+        model.terminal.clearAttention()
+        for file in model.files.values { file.terminal.clearAttention() }
         Task {
             await model.checkAllDisks()
             guard model.isLibraryStarted else { return }

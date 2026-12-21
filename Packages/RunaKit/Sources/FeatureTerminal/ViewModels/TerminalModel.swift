@@ -47,6 +47,10 @@ public final class TerminalModel {
     @ObservationIgnored private let defaults: UserDefaults
     /// `nil`: this panel forgets its tabs.
     @ObservationIgnored private let claudeSessions: JSONStore<[SavedClaudeSession]>?
+    /// What the file holds, so that a change of a title or a bell does not touch the disk.
+    @ObservationIgnored private var savedClaudeSessions: [SavedClaudeSession] = []
+    /// The last write. Each write waits for the one before, so the file gets the newest list.
+    @ObservationIgnored private var saving: Task<Void, Never>?
 
     /// - Parameter memory: the folder in which Runa remembers the tabs with Claude Code. Only one panel may use it.
     public init(
@@ -61,7 +65,8 @@ public final class TerminalModel {
         self.opener = opener
         self.defaults = defaults
         claudeSessions = memory.map { JSONStore(name: "terminal-sessions.json", directory: $0) }
-        sessions = (claudeSessions?.load() ?? []).map { saved in
+        savedClaudeSessions = claudeSessions?.load() ?? []
+        sessions = savedClaudeSessions.map { saved in
             var session = TerminalSession(title: saved.title, directory: saved.directory, isClaude: true)
             session.isRestored = true
             session.hasExited = true
@@ -159,8 +164,13 @@ public final class TerminalModel {
         let trimmed = title.trimmingCharacters(in: .whitespaces)
         guard !trimmed.isEmpty, let index = sessions.firstIndex(where: { $0.id == id }) else { return }
         sessions[index].title = trimmed
-        // Claude Code names its tab. So Runa also remembers a `claude` that the user started by hand.
-        if trimmed.localizedCaseInsensitiveContains("claude") { sessions[index].isClaude = true }
+        if Self.isClaudeTitle(trimmed) { sessions[index].isClaude = true }
+    }
+
+    /// Claude Code names its tab "Claude Code", after a symbol for its state. So Runa also remembers a `claude` that
+    /// the user started by hand. A path or a file such as `CLAUDE.md` in the title of a shell does not count.
+    static func isClaudeTitle(_ title: String) -> Bool {
+        title.drop { !$0.isLetter }.lowercased().hasPrefix("claude code")
     }
 
     /// The bell of a session: a dot on its tab unless the user looks at it, and the app knows.
@@ -172,8 +182,8 @@ public final class TerminalModel {
         onAttention?(sessions[index], appIsActive)
     }
 
-    /// The tab in view needs no dot.
-    private func clearAttention() {
+    /// The tab in view needs no dot. The app calls it when it comes to the front again.
+    public func clearAttention() {
         guard isPresented, let index = sessions.firstIndex(where: { $0.id == selectedID }),
             sessions[index].needsAttention
         else { return }
@@ -192,7 +202,7 @@ public final class TerminalModel {
     public func openClaude(in directory: URL, document: String? = nil) {
         let prompt = document.map { " " + Self.quoted("@" + $0 + " ") } ?? ""
         openTab(
-            title: "Claude · " + directory.lastPathComponent, directory: directory,
+            title: Self.claudeTitle(directory), directory: directory,
             command: Self.claude + prompt, isClaude: true)
     }
 
@@ -204,24 +214,65 @@ public final class TerminalModel {
             errorMessage = String(localized: "The folder of this session is gone: \(old.directory.path)")
             return
         }
+        // `--continue` knows only the last conversation of a folder. With more Claude tabs there, the user picks.
+        let shared = sessions.contains { $0.id != id && $0.isClaude && Self.same($0.directory, old.directory) }
         let session = TerminalSession(
-            title: old.title, directory: old.directory, command: Self.claude + " --continue", isClaude: true)
+            title: old.title, directory: old.directory,
+            command: Self.claude + (shared ? " --resume" : " --continue"), isClaude: true)
         sessions[index] = session
         reveal(session.id)
     }
 
     private static var claude: String { quoted(ExecutableLocator.locate("claude")?.path ?? "claude") }
 
+    /// Runa stores its own title, never the title that a program in the terminal sets.
     private func saveClaudeSessions() {
         guard let claudeSessions else { return }
-        let saved = sessions.filter(\.isClaude).map { SavedClaudeSession(title: $0.title, directory: $0.directory) }
-        guard saved != (claudeSessions.load() ?? []) else { return }
-        do {
-            try claudeSessions.save(saved)
-        } catch {
-            RunaLog.logger("terminal").error("Saving failed: \(error.localizedDescription, privacy: .public)")
+        let saved = sessions.filter(\.isClaude).map {
+            SavedClaudeSession(title: Self.claudeTitle($0.directory), directory: $0.directory)
+        }
+        guard saved != savedClaudeSessions else { return }
+        savedClaudeSessions = saved
+        saving = Task.detached { [previous = saving] in
+            await previous?.value
+            do {
+                try claudeSessions.save(saved)
+            } catch {
+                RunaLog.logger("terminal").error("Saving failed: \(error.localizedDescription, privacy: .public)")
+            }
         }
     }
+
+    /// The tabs in a folder or below it. `running`: only tabs with a process, not the ones from before the last start.
+    public func sessions(in root: URL, running: Bool = false) -> [TerminalSession.ID] {
+        let root = root.standardizedFileURL.path
+        return sessions.filter { session in
+            let path = session.directory.standardizedFileURL.path
+            return (path == root || path.hasPrefix(root + "/")) && !(running && session.isRestored)
+        }
+        .map(\.id)
+    }
+
+    /// Closes the tabs from before the last start whose folder is gone, for example after a worktree was removed.
+    /// A folder on a disk that is not connected stays: its parent is gone too.
+    public func forgetGoneFolders() {
+        let manager = FileManager.default
+        for session in sessions where session.isRestored {
+            let parent = session.directory.deletingLastPathComponent().path
+            if !manager.fileExists(atPath: session.directory.path), manager.fileExists(atPath: parent) {
+                closeTab(session.id)
+            }
+        }
+    }
+
+    private static func same(_ first: URL, _ second: URL) -> Bool {
+        first.standardizedFileURL.path == second.standardizedFileURL.path
+    }
+
+    /// Waits until the file holds the current tabs.
+    func finishSaving() async { await saving?.value }
+
+    private static func claudeTitle(_ directory: URL) -> String { "Claude · " + directory.lastPathComponent }
 
     /// `'…'` for the shell. A `'` inside becomes `'\\''`.
     static func quoted(_ text: String) -> String {

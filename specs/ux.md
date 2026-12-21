@@ -39,10 +39,12 @@ A cool, quiet base with one warm accent: **fjord and ember**. Hex values are sRG
 | Token | Role | Light | Dark |
 |---|---|---|---|
 | `brandPrimary` | Key actions, active states, links in documents | `#1E6E78` Fjord | `#7CCAD1` Glacier |
-| `brandSecondary` | Selected rows, subtle fills | `#7CCAD1` Glacier | `#1B4F57` Deep Fjord |
+| `brandSecondary` | Subtle fills | `#7CCAD1` Glacier | `#1B4F57` Deep Fjord |
 | `brandTint` | Hover backgrounds, empty states, banners | `#E2F1F2` Mist | `#12343A` Night Fjord |
 | `accentEmber` | The one thing that needs attention: changed-on-disk banner, conflict, unpushed work | `#A8500E` Ember | `#F2B36B` Glow |
 | `canvasDeep` | Brand backgrounds (empty window, About) | `#0C2327` | `#07171A` |
+
+`selectionFill` `#1E6E78` with `selectionText` `#FFFFFF` and `selectionDetail` `#DDEEF0`: the selected row of a list that is not a system list (⌘K, the history). The same in light and dark. Each text colour on it has at least 4.5:1, and each other colour of the row turns into `selectionDetail`.
 
 System accent colour (`App/Assets.xcassets/AccentColor`): `#1E6E78` light, `#1F7782` dark, so white text on a selected row keeps at least 4.5:1.
 
@@ -214,7 +216,7 @@ The diagram lies over its code block and fits into the block's frame (`architect
 |---|---|
 | ⌘K | Open file or run command |
 | ⇧⌘F | Search in all folders |
-| ⌘F | Find in document |
+| ⌘F | Find in the terminal while it has the keyboard, else in the document |
 | ⌘/ | Live preview ⇄ Source |
 | ⌥⌘L | Lock / unlock |
 | ⌃⌘S | Toggle sidebar |
@@ -250,7 +252,7 @@ One window, few panes:
 - **Text**: font, size, code font, reading column width.
 - **Claude**: found CLI and login state, the model for the chat (Opus) and the one to rewrite text and for commit messages (Sonnet), answer language, what an order may touch (shown, not editable in V1).
 - **Worktrees**: where Runa keeps its own; the default for *Where Changes Go*; the list of Runa's worktrees, with buttons to look for finished ones and to remove them.
-- **Terminal**: font, external terminal app, Option key as Meta.
+- **Terminal**: shell, font size, Option key as Meta, external terminal app (also one that is not in the list).
 - **Updates** (in *General*): look for updates once a day. *Runa → Check for Updates…* looks at once.
 
 A new version shows as a card in the corner of the main window, with its changes: `Install and Restart` · `Later` · `Skip This Version`. After *Later*, a button in the toolbar opens the card again.
@@ -320,7 +322,7 @@ Everything Claude wrote carries the AI accent; everything the user tells Claude 
 - **Paths** printed in the terminal: a ⌘-click opens Markdown in Runa, at the line if there is one (`specs/ux.md:12`). Finder shows each other file. A bare name such as `README.md` works too, but has no underline.
 - **↗** opens the tab's folder in the external terminal app. The settings have the shell, the size, the Option key and the external app, also one that is not in the list.
 - **⌘F** searches the terminal while it has the keyboard, else the document.
-- **Claude after a restart**: a tab with Claude Code comes back when Runa starts. It shows its folder with `Continue` (`claude --continue`) and `Close`. No process runs before that click. The window of a single file forgets its tabs.
+- **Claude after a restart**: a tab with Claude Code comes back when Runa starts. It shows its folder with `Continue` and `Close`. `Continue` runs `claude --continue`. With more Claude tabs in the same folder, it runs `claude --resume`, and the user chooses the conversation. No process runs before that click. The window of a single file forgets its tabs.
 - **Claude waits**: the tab gets a dot. If a different app is in front, macOS shows a notification with the name of the folder. A click opens the tab.
 - The panel opens 400 pt high: Claude Code leaves out status lines in a lower one.
 - The terminal keeps the keyboard while it has the focus: Runa's single-purpose shortcuts (⌘K, ⌃`) still work, text shortcuts go to the shell.

@@ -22,9 +22,12 @@ struct RestoredSessionView: View {
                 .truncationMode(.middle)
             HStack {
                 Button("Close", action: close)
+                // No default key: Return in a field of the window must not start Claude.
                 Button("Continue", action: resume)
-                    .keyboardShortcut(.defaultAction)
-                    .help("Runs `claude --continue`: the last conversation in this folder goes on")
+                    .buttonStyle(.borderedProminent)
+                    .help(
+                        "Continues the last conversation in this folder. With more Claude tabs here, you choose the conversation."
+                    )
             }
             .padding(.top, 4)
         }

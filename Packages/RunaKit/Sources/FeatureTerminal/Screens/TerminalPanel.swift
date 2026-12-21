@@ -8,6 +8,9 @@ import SwiftUI
 public struct TerminalPanel<Accessory: View>: View {
     @Bindable private var model: TerminalModel
     private let accessory: Accessory
+    @Environment(\.openSettings) private var openSettings
+    /// The settings write it directly, not through the model: the menu is made again when it changes.
+    @AppStorage(TerminalPreferences.externalTerminalKey) private var externalApp = ""
 
     public init(model: TerminalModel, @ViewBuilder accessory: () -> Accessory) {
         self.model = model
@@ -66,7 +69,11 @@ public struct TerminalPanel<Accessory: View>: View {
                                 set: { if $0 { model.externalTerminal = app } }))
                     }
                 }
-                SettingsLink { Text("Other Terminal App…") }
+                Button("Other Terminal App…") {
+                    UserDefaults.standard.set(
+                        TerminalPreferences.settingsTab, forKey: TerminalPreferences.settingsTabKey)
+                    openSettings()
+                }
             } label: {
                 Image(systemName: "arrow.up.forward.app")
             } primaryAction: {
@@ -75,6 +82,7 @@ public struct TerminalPanel<Accessory: View>: View {
             .menuStyle(.borderlessButton)
             .fixedSize()
             .help("Open in \(model.externalTerminal.name)")
+            .id(externalApp)
             .accessibilityLabel("Open in external terminal")
             Button {
                 model.isPresented = false

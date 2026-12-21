@@ -6,8 +6,16 @@ import UserNotifications
 /// the first time that there is something to tell.
 final class TerminalNotifier: NSObject, UNUserNotificationCenterDelegate {
     static let shared = TerminalNotifier()
-    /// What a click on the notification of a tab does.
-    private var actions: [String: () -> Void] = [:]
+    /// What a click on the notification of a tab does, while the tab is still there.
+    private struct Target {
+        weak var terminal: TerminalModel?
+        let session: TerminalSession.ID
+        let show: () -> Void
+
+        @MainActor var isOpen: Bool { terminal?.sessions.contains { $0.id == session } == true }
+    }
+
+    private var actions: [String: Target] = [:]
 
     private var center: UNUserNotificationCenter { .current() }
 
@@ -18,16 +26,14 @@ final class TerminalNotifier: NSObject, UNUserNotificationCenterDelegate {
     func watch(_ terminal: TerminalModel, show: @escaping () -> Void) {
         terminal.onAttention = { [weak self, weak terminal] session, appIsActive in
             guard session.isClaude, !appIsActive else { return }
-            self?.notify(session) {
-                show()
-                terminal?.reveal(session.id)
-            }
+            self?.notify(session, target: Target(terminal: terminal, session: session.id, show: show))
         }
     }
 
-    private func notify(_ session: TerminalSession, action: @escaping () -> Void) {
+    private func notify(_ session: TerminalSession, target: Target) {
         let id = session.id.uuidString
-        actions[id] = action
+        actions = actions.filter { $0.value.isOpen }
+        actions[id] = target
         let content = UNMutableNotificationContent()
         content.title = String(localized: "Claude waits for you")
         // Nothing from the terminal: only where it is.
@@ -43,6 +49,7 @@ final class TerminalNotifier: NSObject, UNUserNotificationCenterDelegate {
     func clear() {
         guard !actions.isEmpty else { return }
         center.removeDeliveredNotifications(withIdentifiers: Array(actions.keys))
+        actions = actions.filter { $0.value.isOpen }
     }
 
     nonisolated func userNotificationCenter(
@@ -51,7 +58,9 @@ final class TerminalNotifier: NSObject, UNUserNotificationCenterDelegate {
         let id = response.notification.request.identifier
         await MainActor.run {
             NSApp.activate()
-            actions.removeValue(forKey: id)?()
+            guard let target = actions.removeValue(forKey: id), target.isOpen else { return }
+            target.show()
+            target.terminal?.reveal(target.session)
         }
     }
 }

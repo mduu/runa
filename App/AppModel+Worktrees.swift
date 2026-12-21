@@ -28,6 +28,7 @@ extension AppModel {
         worktrees.afterChange = { [weak self] in
             await self?.library.refreshAll()
             self?.dropGoneDocuments()
+            self?.terminal.forgetGoneFolders()
         }
     }
 
@@ -39,15 +40,11 @@ extension AppModel {
         return (place.folder, worktree)
     }
 
-    private func sessions(in root: URL) -> [UUID] {
-        terminal.sessions.filter { $0.directory.path == root.path || $0.directory.path.hasPrefix(root.path + "/") }
-            .map(\.id)
-    }
+    private func sessions(in root: URL) -> [UUID] { terminal.sessions(in: root) }
 
     /// A terminal tab or an order of Runa's runs there.
     func hasSession(in root: URL) -> Bool {
-        let running = Set(terminal.sessions.filter { !$0.isRestored }.map(\.id))
-        return sessions(in: root).contains(where: running.contains) || chat.running?.root.path == root.path
+        !terminal.sessions(in: root, running: true).isEmpty || chat.running?.root.path == root.path
     }
 
     /// Runa never calls a worktree finished while this is true.

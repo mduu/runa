@@ -20,14 +20,17 @@ struct SettingsView: View {
     @State private var defaultApp = DefaultApp()
     @AppStorage(UpdateModel.automaticKey) private var looksForUpdates = true
     @AppStorage(AppSettings.autoFetch) private var fetchesByItself = true
+    @AppStorage(TerminalPreferences.settingsTabKey) private var tab = "general"
 
     var body: some View {
-        TabView {
-            Tab("General", systemImage: "gearshape") { pane { general } }
-            Tab("Text", systemImage: "textformat") { pane { text } }
-            Tab("Claude", systemImage: "sparkles") { pane { claude } }
-            Tab("Worktrees", systemImage: "arrow.triangle.branch") { pane { worktreeList } }
-            Tab("Terminal", systemImage: "terminal") { pane { TerminalSettingsView() } }
+        TabView(selection: $tab) {
+            Tab("General", systemImage: "gearshape", value: "general") { pane { general } }
+            Tab("Text", systemImage: "textformat", value: "text") { pane { text } }
+            Tab("Claude", systemImage: "sparkles", value: "claude") { pane { claude } }
+            Tab("Worktrees", systemImage: "arrow.triangle.branch", value: "worktrees") { pane { worktreeList } }
+            Tab("Terminal", systemImage: "terminal", value: TerminalPreferences.settingsTab) {
+                pane { TerminalSettingsView() }
+            }
         }
         .frame(width: 520, height: 420)
         .containerBackground(RunaColor.surfacePrimary, for: .window)
