@@ -4,7 +4,7 @@
 
 # Runa
 
-Runa is a native macOS app for the Markdown in your code repositories: specs, `AGENTS.md`, skills and docs. Most Markdown apps keep documents in a place of their own. Runa works on the Markdown next to your code, and you submit a change to it the same way as a change to the code: on a branch, with a commit, a push and a pull request. One window shows all repositories and their worktrees.
+Runa is the Markdown app for code repositories. Other Markdown apps keep documents in a place of their own. Runa works on the Markdown that lives next to your code: specs, `AGENTS.md`, skills and docs. You submit a change to it as you submit a change to the code: on a branch, with a commit, a push and a pull request. Runa is a native macOS app, and one window shows all repositories and their worktrees.
 
 I build it for my own work with coding agents. It is related to [Sylvra](https://github.com/mduu/sylvra) (code review) and [Mina](https://github.com/mduu/mina) (tasks and sessions).
 
