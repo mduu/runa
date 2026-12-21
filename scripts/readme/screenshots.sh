@@ -34,6 +34,9 @@ capture() { # name light|dark arguments…
   local file="$SHOTS/$1-$2.png" mode=$2 before window="" try
   shift 2
   before=" $({ pgrep -x Runa || true; } | tr '\n' ' ') "
+  # The layout per screen setup of the run before must not change this picture.
+  { defaults read com.marcduerst.runa.demo 2>/dev/null || true; } | sed -n 's/^ *"\{0,1\}\(layout\.[^"=]*[^"= ]\)"\{0,1\} = .*/\1/p' |
+    while read -r key; do defaults delete com.marcduerst.runa.demo "$key"; done
   # Pairs first: after a lone flag, a value would count as a file to open.
   open -n -a "$APP" --env RUNA_SUPPORT_DIRECTORY="$DEMO/support" --args -appearance "$mode" \
     -updates.automaticChecks NO -git.autoFetch NO -ApplePersistenceIgnoreState YES -terminal.shell "$DEMO/shell" "$@"

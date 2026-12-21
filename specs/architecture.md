@@ -433,11 +433,11 @@ A small `Activity` model in `RunaCore` and an indicator in the toolbar (`DesignS
 | Data | Storage |
 |---|---|
 | Markdown | The user's files. Nothing else is written into their folders. |
-| Folders, current worktree per repository, expanded tree nodes, last open document, window layout, listing snapshot | `~/Library/Application Support/Runa/` |
+| Folders, current worktree per repository, expanded tree nodes, last open document, listing snapshot | `~/Library/Application Support/Runa/` |
 | Worktrees made by Runa and their registry | `~/Library/Application Support/Runa/worktrees/` |
 | Chats and their session ids, pre-images of running orders | `~/Library/Application Support/Runa/` |
 | Claude tabs of the terminal: title and folder (§12) | `~/Library/Application Support/Runa/terminal-sessions.json` |
-| Settings | `UserDefaults` |
+| Settings, and the window layout per screen setup (`layout.setup.<screens>.<name>`) | `UserDefaults` |
 | Diagram cache | Memory; later `~/Library/Caches/Runa/` |
 | Secrets | None. Git and Claude Code keep their own. Should Runa ever need one: Keychain. |
 

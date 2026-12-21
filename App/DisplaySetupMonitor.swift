@@ -13,6 +13,7 @@ import SwiftUI
 @MainActor @Observable
 final class DisplaySetupMonitor {
     static let shared = DisplaySetupMonitor()
+    private static let logger = RunaLog.logger("layout")
 
     /// The columns whose widths are remembered. `NavigationSplitView` and `.inspector` do not keep them: each
     /// column reports its width, and the stored value becomes its ideal width when the columns are built.
@@ -54,7 +55,7 @@ final class DisplaySetupMonitor {
     /// Widths reported before this moment come from the split view, not from the user. While the window is placed,
     /// restored, resized or moved to other screens, the split view squeezes the columns.
     @ObservationIgnored private var acceptsWidthsAfter = Date.now.addingTimeInterval(2)
-    @ObservationIgnored private var windowSizes: [String: CGSize] = [:]
+    @ObservationIgnored private var windowSizes: [ObjectIdentifier: CGSize] = [:]
     @ObservationIgnored private var widths: [Column: CGFloat] = [:]
     @ObservationIgnored private let memory = DisplayLayoutMemory()
     @ObservationIgnored private var observers: [NSObjectProtocol] = []
@@ -154,12 +155,12 @@ final class DisplaySetupMonitor {
 
     /// Saves a moved or resized window's frame once its frame for this setup has been restored.
     private func windowChanged(_ window: NSWindow) {
-        guard let name = Self.frameName(of: window) else { return }
-        // A new window size squeezes or widens the columns: not a width the user chose.
-        if windowSizes.updateValue(window.frame.size, forKey: name) != window.frame.size {
+        // A new window size squeezes or widens the columns, also in a window of a file: not a width the user chose.
+        if windowSizes.updateValue(window.frame.size, forKey: ObjectIdentifier(window)) != window.frame.size {
             ignoreWidths(for: 0.8)
         }
-        guard restoredWindows.contains(name), window.isVisible, isSettled, !window.styleMask.contains(.fullScreen)
+        guard let name = Self.frameName(of: window), restoredWindows.contains(name), window.isVisible, isSettled,
+            !window.styleMask.contains(.fullScreen)
         else { return }
         pendingFrames[name] = window.frame
         scheduleSave()
@@ -216,6 +217,7 @@ final class DisplaySetupMonitor {
         // the screen change.
         if isSettled, DisplaySetup.current == setup {
             for (column, width) in pendingWidths {
+                widths[column] = width
                 memory.setNumber(Double(width), column.memoryName, for: setup)
             }
             for (name, frame) in pendingFrames { memory.setText(NSStringFromRect(frame), name, for: setup) }
@@ -259,6 +261,45 @@ final class DisplaySetupMonitor {
                 restoreFrame(of: window, name: name)
             }
         }
+        // After the new frames, so that the columns fit into them. Again a moment later: a panel that this setup
+        // opens is still collapsed on the first pass.
+        DispatchQueue.main.async { [weak self] in self?.applyWidths() }
+        DispatchQueue.main.asyncAfter(deadline: .now() + 0.5) { [weak self] in self?.applyWidths() }
+    }
+
+    /// Sets the columns of the open windows to the widths of this setup. Only the split view changes: a new
+    /// identity for the SwiftUI views would lose the editor's undo, the focus and the state of the panels.
+    private func applyWidths() {
+        for window in NSApplication.shared.windows where window.isVisible {
+            guard let content = window.contentView else { continue }
+            let controllers = Self.splitControllers(in: content)
+            // SwiftUI does not promise these split views. Without them, the widths stay as they are.
+            if controllers.isEmpty, Self.frameName(of: window) != nil {
+                Self.logger.error("The main window has no split view: the column widths are not applied")
+            }
+            for controller in controllers {
+                let split = controller.splitView
+                for (index, item) in controller.splitViewItems.enumerated() where !item.isCollapsed {
+                    switch item.behavior {
+                    case .sidebar where index < controller.splitViewItems.count - 1:
+                        split.setPosition(width(.sidebar), ofDividerAt: index)
+                    case .inspector where index > 0:
+                        let position = split.bounds.width - width(.inspector)
+                        split.setPosition(position, ofDividerAt: index - 1)
+                    default: break
+                    }
+                }
+            }
+        }
+    }
+
+    private static func splitControllers(in view: NSView) -> [NSSplitViewController] {
+        var found: [NSSplitViewController] = []
+        if let split = view as? NSSplitView, let controller = split.delegate as? NSSplitViewController {
+            found.append(controller)
+        }
+        for subview in view.subviews { found += splitControllers(in: subview) }
+        return found
     }
 }
 

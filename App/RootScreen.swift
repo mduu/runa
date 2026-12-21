@@ -34,8 +34,6 @@ struct RootScreen: View {
         .inspector(isPresented: $model.isInspectorPresented) {
             InspectorPanel(model: model) { ClaudeInspector(model: model) }.rememberedColumn(.inspector)
         }
-        // Other screens: build the columns again with the widths remembered for them.
-        .id(displays.setup)
         .onChange(of: displays.setup, initial: true) { model.isInspectorPresented = displays.isInspectorShown }
         .onChange(of: model.isInspectorPresented) { _, isShown in displays.setInspectorShown(isShown) }
         .containerBackground(RunaColor.surfacePrimary, for: .window)

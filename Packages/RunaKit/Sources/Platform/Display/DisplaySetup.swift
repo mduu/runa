@@ -27,12 +27,12 @@ public struct DisplaySetup: Hashable, Sendable {
         self.displays = displays.sorted()
     }
 
-    /// Stable and readable (it is part of UserDefaults keys), e.g. `Built-in Retina Display 1512x982`.
+    /// Stable and readable (it is part of UserDefaults keys), e.g. `Built-in Retina Display 1512x982`. The names come
+    /// from `localizedName`: after a change of the system language, the same screens can be a new setup.
     public var key: String {
         displays.map { "\($0.name) \($0.width)x\($0.height)" }.joined(separator: " + ")
     }
 
-    /// The screens connected right now.
     @MainActor public static var current: DisplaySetup {
         DisplaySetup(
             displays: NSScreen.screens.map {
@@ -56,7 +56,7 @@ public struct DisplayLayoutMemory {
 
     static func key(_ name: String, setup: DisplaySetup) -> String { "layout.setup.\(setup.key).\(name)" }
 
-    /// Also the key the values had before they were stored per setup.
+    /// The value last saved in any setup.
     static func lastKey(_ name: String) -> String { "layout.\(name)" }
 
     public func number(_ name: String, for setup: DisplaySetup) -> Double? {

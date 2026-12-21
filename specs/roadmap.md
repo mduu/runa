@@ -215,7 +215,10 @@ Pull requests (2026-12-20, on request of the product owner):
 
 Terminal like Sylvra's (2026-12-20, on request of the product owner): find, Claude tabs after a restart, a notification, all settings and the height of 400 pt. Not taken over: the custom tools and the panel with all commands.
 
-Layout per screen setup (2026-12-21, on request of the product owner, as in Sylvra and Mina): the frame of the main window, the widths of the sidebar and the inspector, if they are open, and the height of the terminal.
+Layout per screen setup (2026-12-21, on request of the product owner, as in Sylvra and Mina): the frame of the main window, the widths of the sidebar and the inspector, which of the two are open, and the height of the terminal.
 
+- **A new setup changes only the split views.** Runa finds the `NSSplitViewItem`s of the open windows by their behavior (sidebar, inspector) and moves the dividers with `setPosition(_:ofDividerAt:)`. A new identity for the SwiftUI views (as in Sylvra) would lose the editor's undo, the focus and the state of the panels.
 - **Runa removes SwiftUI's own sidebar width** (`NSSplitView Subview Frames main, …`) before it builds the columns. Otherwise the width of the last setup wins.
+- **Two details of AppKit that Apple does not document:** the key of the sidebar width and the split views that SwiftUI makes. Check both with each new major release of macOS (last checked on macOS 27.3). Without the split views, Runa logs an error and keeps the widths.
+- **The timing rules stay in the app target without tests** (`DisplaySetupMonitor`): they are glue to AppKit's notifications and windows, taken over from Sylvra. An error there changes only the layout.
 - **The inspector of the main window opens as it was in this setup.** Before, it was always closed at the start. A window of a file keeps its own frame and opens without the inspector.

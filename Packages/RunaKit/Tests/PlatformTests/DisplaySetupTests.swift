@@ -7,10 +7,14 @@ import Testing
     private let laptop = DisplaySetup.Display(name: "Built-in Retina Display", width: 1512, height: 982)
     private let wide = DisplaySetup.Display(name: "LG HDR WQHD", width: 3440, height: 1440)
 
+    private let suite = "DisplaySetupTests-\(UUID().uuidString)"
+
     private func memory() throws -> (DisplayLayoutMemory, UserDefaults) {
-        let defaults = try #require(UserDefaults(suiteName: "DisplaySetupTests-\(UUID().uuidString)"))
+        let defaults = try #require(UserDefaults(suiteName: suite))
         return (DisplayLayoutMemory(defaults: defaults), defaults)
     }
+
+    private func removeSuite() { UserDefaults().removePersistentDomain(forName: suite) }
 
     @Test func theOrderOfTheScreensDoesNotMatter() {
         #expect(DisplaySetup(displays: [laptop, wide]) == DisplaySetup(displays: [wide, laptop]))
@@ -26,6 +30,7 @@ import Testing
 
     @Test func remembersValuesPerSetup() throws {
         let (memory, _) = try memory()
+        defer { removeSuite() }
         let office = DisplaySetup(displays: [laptop, wide])
         let mobile = DisplaySetup(displays: [laptop])
         memory.setNumber(400, "sidebarWidth", for: office)
@@ -40,6 +45,7 @@ import Testing
 
     @Test func aNewSetupStartsWithTheLastNumbersButNoFrame() throws {
         let (memory, _) = try memory()
+        defer { removeSuite() }
         let old = DisplaySetup(displays: [wide])
         memory.setNumber(333, "sidebarWidth", for: old)
         memory.setText("{{0, 0}, {2000, 1200}}", "frame.main", for: old)
@@ -50,6 +56,7 @@ import Testing
 
     @Test func remembersFlagsPerSetupAndStartsANewSetupWithTheLastOne() throws {
         let (memory, _) = try memory()
+        defer { removeSuite() }
         let office = DisplaySetup(displays: [laptop, wide])
         let mobile = DisplaySetup(displays: [laptop])
         memory.setFlag(true, "sidebarShown", for: office)
@@ -59,8 +66,9 @@ import Testing
         #expect(memory.flag("sidebarShown", for: DisplaySetup(displays: [wide])) == false)
     }
 
-    @Test func readsTheValueSavedBeforeItWasPerSetup() throws {
+    @Test func aNewSetupReadsTheValueLastSavedInAnySetup() throws {
         let (memory, defaults) = try memory()
+        defer { removeSuite() }
         defaults.set(310.0, forKey: "layout.terminalHeight")
         #expect(memory.number("terminalHeight", for: DisplaySetup(displays: [laptop])) == 310)
     }

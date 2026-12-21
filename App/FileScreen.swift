@@ -29,7 +29,6 @@ struct FileScreen: View {
         .inspector(isPresented: $model.isInspectorPresented) {
             InspectorPanel(model: model) { FileClaudeInspector(model: model) }.rememberedColumn(.inspector)
         }
-        .id(displays.setup)
         .containerBackground(RunaColor.surfacePrimary, for: .window)
         .toolbarBackground(RunaColor.surfacePrimary, for: .windowToolbar)
         .toolbarBackgroundVisibility(.visible, for: .windowToolbar)
