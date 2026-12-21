@@ -715,6 +715,11 @@ public struct NativeTextViewWrapper: NSViewRepresentable {
             nsView.reflectScrolledClipView(nsView.contentView)
             (nsView as? ClampedScrollView)?.clampToInsets()
         }
+        // RUNA: a text replaced from outside (Claude, another app) keeps the reader's place. `textView.string =`
+        // puts the caret at the end, and a later pass scrolls to it.
+        let keptPlace = isNodeSwitch
+            ? nil
+            : (offset: nsView.contentView.bounds.origin.y, caret: textView.selectedRange().location)
 
         let font = NSFont(name: fontName, size: fontSize) ?? NSFont.systemFont(ofSize: fontSize)
         textView.font = font
@@ -743,9 +748,15 @@ public struct NativeTextViewWrapper: NSViewRepresentable {
             from: text,
             invalidateLayout: isNodeSwitch || rawSourceModeChanged,
             restoring: context.coordinator.selectionToRestore(for: documentId, text: text)
+                ?? keptPlace.map { NSRange(location: min($0.caret, (text as NSString).length), length: 0) }
         )
         textView.recalcOverscroll(for: nsView)
         (nsView as? ClampedScrollView)?.clampToInsets()
+        if let keptPlace, context.coordinator.pendingScrollRestoreDocumentId != documentId {
+            nsView.contentView.scroll(to: NSPoint(x: nsView.contentView.bounds.origin.x, y: keptPlace.offset))
+            nsView.reflectScrolledClipView(nsView.contentView)
+            (nsView as? ClampedScrollView)?.clampToInsets()
+        }
         // Height is measured now, so restore the saved offset; clampToInsets keeps
         // it in range if the document got shorter. Latched rather than gated on
         // `isNodeSwitch`, because a remount is not a switch and its first pass still

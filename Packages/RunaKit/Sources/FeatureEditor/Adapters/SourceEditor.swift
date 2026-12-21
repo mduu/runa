@@ -43,11 +43,17 @@ struct SourceEditor: NSViewRepresentable {
         let side = max(28, (scrollView.contentSize.width - appearance.columnWidth) / 2)
         if view.textContainerInset.width != side { view.textContainerInset = NSSize(width: side, height: 24) }
         if view.string != text {
+            // A text from outside (Claude, another app) keeps the reader's place.
             let selection = view.selectedRange()
+            let offset = scrollView.contentView.bounds.origin
             view.string = text
             let length = (text as NSString).length
             view.setSelectedRange(NSRange(location: min(selection.location, length), length: 0))
             coordinator.fontSize = 0
+            DispatchQueue.main.async {
+                scrollView.contentView.scroll(to: offset)
+                scrollView.reflectScrolledClipView(scrollView.contentView)
+            }
         }
         if coordinator.fontSize != appearance.fontSize {
             coordinator.fontSize = appearance.fontSize
