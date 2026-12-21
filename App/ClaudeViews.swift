@@ -34,8 +34,9 @@ struct InspectorPanel<Claude: View>: View {
             case .claude: claude
             case .history: HistoryPanel(model: model.history)
             case .outline:
-                OutlineView(items: Outline.items(in: model.document.text)) { model.document.scroll(to: $0.range) }
-                    .scrollContentBackground(.hidden)
+                OutlineView(items: Outline.items(in: model.document.text), place: model.document.place) {
+                    model.document.scroll(to: $0.range)
+                }
             }
         }
         .frame(maxWidth: .infinity, maxHeight: .infinity)

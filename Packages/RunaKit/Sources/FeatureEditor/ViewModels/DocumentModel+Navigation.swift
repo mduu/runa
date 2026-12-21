@@ -35,6 +35,7 @@ extension DocumentModel {
 
     public func scroll(to range: NSRange) {
         scrollRequest = ScrollRequest(range: range)
+        place = range.location
     }
 
     /// Jumps to a heading by its anchor.

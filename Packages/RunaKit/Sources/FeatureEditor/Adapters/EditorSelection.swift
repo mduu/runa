@@ -21,6 +21,14 @@ private struct ActiveEditor {
 }
 
 extension DocumentModel {
+    /// Every text view of the app reports, so only the one of this document counts.
+    func caretMoved(in view: ObjectIdentifier?) {
+        guard let editor = activeEditor, view == ObjectIdentifier(editor.view), place != editor.range.location else {
+            return
+        }
+        place = editor.range.location
+    }
+
     /// What the user selected, or `nil` when nothing is selected.
     public func selection() -> DocumentSelection? {
         guard let editor = activeEditor, editor.range.length > 0 else { return nil }

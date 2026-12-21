@@ -34,6 +34,9 @@ public final class DocumentModel {
 
     /// The text on disk, for *Show Changes*.
     public private(set) var textOnDisk = ""
+    /// Where the user is in the text, in UTF-16 units: the caret, or the heading the user went to. For the outline.
+    public internal(set) var place: Int?
+    @ObservationIgnored private var caretWatch: NotificationWatch?
 
     @ObservationIgnored private var file: TextFile?
     /// The bytes on disk as Runa last saw them. Saving over anything else needs the user's choice.
@@ -80,6 +83,9 @@ public final class DocumentModel {
         self.mode = mode
         disk = DocumentDisk(fileSystem: fileSystem)
         self.autosaveDelay = autosaveDelay
+        caretWatch = NotificationWatch(NSTextView.didChangeSelectionNotification) { [weak self] object in
+            self?.caretMoved(in: object)
+        }
     }
 
     /// The message above the document.
@@ -98,6 +104,7 @@ public final class DocumentModel {
 
     public func open(_ id: DocumentID, locked: Bool = false) async {
         guard id != document else { return }
+        place = nil
         generation += 1
         let request = generation
         await flush()

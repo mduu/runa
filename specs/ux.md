@@ -168,7 +168,7 @@ The diagram lies over its code block and fits into the block's frame (`architect
 
 - **⌘K** — a palette in the middle of the window. Empty: the recently opened files. Typing: files of all repositories by name and path, from each repository's current worktree (repository and worktree shown quietly beside the name; the same file in other worktrees folds below it), then commands (*Add Folder…*, *Commit…*, *Switch Worktree…*, *Ask Claude…*, *Toggle Source* …). ⏎ opens, ⌘⏎ opens in a new window.
 - **Search in all folders** (⇧⌘F): the sidebar turns into the result list, grouped by folder and file, each hit with its line and the match marked. Selecting a hit opens the file at that line with the match highlighted. Esc or clearing the field brings the tree back.
-- **Outline** in the inspector (⌥⌘0): the headings as an indented list; the current section is marked while scrolling; a click jumps.
+- **Outline** in the inspector (⌥⌘0): the headings as a tree. The one `#` heading at the top is the title. A chevron collapses a section and shows how many headings it hides; a button collapses all parts. The section of the caret, or of the heading the user went to, has the selection fill; the headings above it are in the brand colour, and a line under the title names the path. An icon tells what a section holds: a part (folder), a diagram (blue), a table (rose), open tasks with *done/all*, all tasks done (green check), else text. Not violet: that is the colour of AI content. A click jumps.
 - **Back and forward** (⌃⌘← / ⌃⌘→) through visited files and positions.
 
 ## 9. Git

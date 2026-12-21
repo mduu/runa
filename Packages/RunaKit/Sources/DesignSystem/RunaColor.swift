@@ -25,6 +25,10 @@ public enum RunaColor {
     public static let gitAdded = dynamic(light: 0x2F7A4B, dark: 0x7CC796)
     public static let gitDeleted = dynamic(light: 0xA8403A, dark: 0xE58B85)
 
+    /// Icons of the outline. Not violet: that is the colour of AI content.
+    public static let outlineDiagram = dynamic(light: 0x2F6FB0, dark: 0x7FB8F0)
+    public static let outlineTable = dynamic(light: 0xA2456E, dark: 0xE58BB5)
+
     public static let diffAdded = dynamic(light: 0xE3F3E7, dark: 0x17301F)
     public static let diffRemoved = dynamic(light: 0xF9E6E4, dark: 0x3A1D1B)
 
