@@ -282,6 +282,7 @@ A new version shows as a card in the corner of the main window, with its changes
 - **After an order in a new worktree**, Runa makes that worktree current, so the result is what you see.
 - **In each linked worktree**, a bar above the document says that its changes are not in the main working copy. `Show main` goes to the main working copy, and the changes stay in the worktree. `Copy Changes to main…` shows the files, then puts them into the main working copy without a commit and opens the changes there (`architecture.md` §10.5). A bar there says where they came from, until the commit.
 - **Runa asks before it tidies up.** When a worktree of its own is finished (merged, or empty), a bar names it and offers `Remove Worktree` and `Keep`. After `Keep`, Runa does not ask again. The same list is in the settings.
+- **Tidy up by itself** (a setting, off by default): Runa does not ask. It removes its finished worktrees, except the kept ones, and the local branches that are merged and gone on the server. A bar names what it removed, with the repository of each branch, until the user clicks `OK`.
 - **Something would be lost**: Runa never removes such a worktree by itself. After a week unused it shows a quiet ember mark on the row; *Remove Worktree…* lists the uncommitted files, the ignored Markdown files and the unpushed commits, and asks.
 - **Foreign worktrees** look the same but carry no tint; *Remove Worktree…* is available on a click and says that Runa did not make it. Git refuses if files would be lost.
 

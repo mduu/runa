@@ -146,7 +146,7 @@ Runa can be the default app for `.md` files. A file outside your folders opens i
 - Runa does not reformat Markdown. If you change one word, `git diff` shows one word.
 - Runa writes only the Markdown files that you edit or create, or that you let Claude change. Its own data is in `~/Library/Application Support/Runa`.
 - If a file changes on disk while you edit it, Runa keeps both versions and asks you.
-- Runa does not commit, pull, push or merge by itself. It asks before it makes or removes a worktree.
+- Runa does not commit, pull, push or merge by itself. It asks before it makes or removes a worktree, unless you switch on *Tidy up by itself* in the settings.
 
 Runa is not a notes app, not a full git client and not an IDE.
 

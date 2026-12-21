@@ -4,6 +4,12 @@ import Testing
 @testable import FeatureWorktrees
 
 struct GoneBranchesTests {
+    @Test func neverOffersTheDefaultBranchOrOneInAWorktree() {
+        let refs = "main\t[gone]\nold\t[gone]\ntheirs\t[gone]\nfix\t"
+        let trees = "worktree /r\nbranch refs/heads/main\n\nworktree /t\nbranch refs/heads/theirs\n"
+        #expect(GoneBranches.candidates(refs: refs, worktrees: trees, main: "main") == ["old"])
+    }
+
     @Test func readsGitsLists() {
         let refs = "main\t\nfeature/a\t[gone]\nfix\t[ahead 1]\nold\t[gone]\nlocal\t"
         #expect(GoneBranches.gone(refs) == ["feature/a", "old"])
@@ -17,7 +23,7 @@ struct GoneBranchesTests {
 struct TidyUpTests {
     private let hour: TimeInterval = 60 * 60
 
-    /// A branch with a commit, pushed and then deleted on the server.
+    /// A branch with a commit, pushed and then deleted on the server, as a merge on the server does.
     private func goneBranch(_ name: String, merged: Bool, _ fixture: WorktreeFixture) async throws {
         try await fixture.git.write(["switch", "-q", "-c", name], in: fixture.clone)
         try await fixture.commit(name + "\n", name + ".md", in: fixture.clone)
@@ -27,7 +33,7 @@ struct TidyUpTests {
             try await fixture.git.write(["merge", "-q", "--no-edit", name], in: fixture.clone)
             try await fixture.git.write(["push", "-q"], in: fixture.clone)
         }
-        try await fixture.git.write(["push", "-q", "origin", "--delete", name], in: fixture.clone)
+        try await fixture.git.write(["branch", "-q", "-D", name], in: fixture.origin)
     }
 
     @Test func removesOnlyWhatLosesNothing() async throws {
@@ -50,7 +56,7 @@ struct TidyUpTests {
 
         // Used a moment ago: nothing of Runa's goes yet, but the merged branch does.
         await model.findFinished(isRequested: true)
-        #expect(model.tidied == .init(worktrees: [], branches: ["merged"]) && fixture.exists(finished))
+        #expect(model.tidied == .init(worktrees: [], branches: ["merged (my repo)"]) && fixture.exists(finished))
 
         await model.findFinished(isRequested: true, now: .now.addingTimeInterval(30 * hour))
         #expect(model.tidied.worktrees == [finished.branch] && !fixture.exists(finished) && fixture.exists(kept))

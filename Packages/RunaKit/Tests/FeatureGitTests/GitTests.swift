@@ -39,6 +39,9 @@ struct StatusParserTests {
 
     @Test func detachedHeadHasNoBranch() {
         #expect(StatusParser.parse("# branch.head (detached)\0").branch == nil)
+        // The server deleted the branch: no counts, so nothing counts as pushed.
+        let gone = StatusParser.parse("# branch.head fix\0# branch.upstream origin/fix\0")
+        #expect(gone.branch == "fix" && gone.upstream == nil)
     }
 }
 

@@ -33,6 +33,13 @@ public enum StatusParser {
             default: break
             }
         }
+        return withoutGoneUpstream(status, output)
+    }
+
+    /// An upstream without counts is gone on the server: the commits are not pushed, the branch must be published.
+    private static func withoutGoneUpstream(_ status: RepositoryStatus, _ output: String) -> RepositoryStatus {
+        var status = status
+        if !output.contains("# branch.ab ") { status.upstream = nil }
         return status
     }
 

@@ -24,6 +24,7 @@ public final class WorktreesModel {
     public struct Tidied: Equatable, Sendable {
         /// The branches of the removed worktrees.
         public var worktrees: [String] = []
+        /// `branch (repository)`.
         public var branches: [String] = []
 
         public var isEmpty: Bool { worktrees.isEmpty && branches.isEmpty }
@@ -201,9 +202,8 @@ public final class WorktreesModel {
 
     // MARK: Clean up
 
-    /// Looks for Runa's finished worktrees (specs/architecture.md §10.4). It removes nothing: the user decides. With
-    /// *Tidy up by itself*, it removes them, except the ones that the user kept, and the branches that the server
-    /// deleted and that are merged.
+    /// Looks for Runa's finished worktrees (specs/architecture.md §10.4): the user decides. With *Tidy up by itself*,
+    /// Runa does not ask, and `tidyUp` removes them.
     /// - Parameters:
     ///   - isRequested: look now, also if the last time was a moment ago.
     ///   - includesKept: also the ones that the user wanted to keep.
@@ -218,28 +218,13 @@ public final class WorktreesModel {
             if includesKept || record.isKept != true { found.append(record) }
         }
         // The user can have opened one of them meanwhile.
-        finished = found.filter { record(for: $0.url) != nil && !isInUse($0.url) }
-        guard tidiesByItself() else { return }
-        let removed = await removeEach(finished.filter { $0.isKept != true }, now: now).removed
-        var branches: [String] = []
-        for repository in repositories() {
-            for branch in await service.goneBranches(in: repository) {
-                do {
-                    try await service.deleteBranch(branch, in: repository)
-                    branches.append(branch)
-                } catch {
-                    RunaLog.logger("worktrees").error("Branch stays: \(error.localizedDescription, privacy: .private)")
-                }
-            }
+        let unused = found.filter { record(for: $0.url) != nil && !isInUse($0.url) }
+        guard tidiesByItself() else {
+            finished = unused
+            return
         }
-        guard !removed.isEmpty || !branches.isEmpty else { return }
-        tidied.worktrees += removed
-        tidied.branches += branches
-        await afterChange()
+        await tidyUp(unused, now: now)
     }
-
-    /// The user read the note.
-    public func dismissTidied() { tidied = Tidied() }
 
     /// Removes worktrees that the user agreed to. Looks at each one again: what is not finished anymore stays.
     public func removeFinished(_ agreed: [WorktreeRecord], now: Date = .now) async {
@@ -254,25 +239,6 @@ public final class WorktreesModel {
                 localized: "These worktrees are in use or have new changes, so they stay: \(stayed.formatted())")
         }
         await afterChange()
-    }
-
-    /// Looks at each worktree again before it goes: what is not finished anymore stays.
-    private func removeEach(_ records: [WorktreeRecord], now: Date) async -> (removed: [String], stayed: [String]) {
-        var removed: [String] = []
-        var stayed: [String] = []
-        for record in records {
-            do {
-                guard await isFinished(record, now: now) else { throw WorktreeError.changedMeanwhile }
-                // Without `--force`: git checks once more for files that came meanwhile.
-                try await service.remove(record)
-                forget(record)
-                removed.append(record.branch)
-            } catch {
-                RunaLog.logger("worktrees").error("Cleanup failed: \(error.localizedDescription, privacy: .private)")
-                stayed.append(record.branch)
-            }
-        }
-        return (removed, stayed)
     }
 
     /// Runa does not ask for these again.
@@ -327,5 +293,55 @@ public final class WorktreesModel {
         } catch {
             RunaLog.logger("worktrees").error("Saving failed: \(error.localizedDescription, privacy: .public)")
         }
+    }
+}
+
+// MARK: Tidy up by itself
+
+extension WorktreesModel {
+    /// The user read the note.
+    public func dismissTidied() { tidied = Tidied() }
+
+    /// Removes the finished worktrees that the user did not keep, then the merged branches that the server deleted.
+    /// No question while it works: a *Keep* during the removal would come too late.
+    func tidyUp(_ unused: [WorktreeRecord], now: Date) async {
+        finished = []
+        // The current record: the user can have clicked *Keep* while Runa looked.
+        let removed = await removeEach(unused.filter { record(for: $0.url)?.isKept != true }, now: now).removed
+        finished = unused.filter { record(for: $0.url) != nil && !isInUse($0.url) }
+        var branches: [String] = []
+        for repository in repositories() {
+            for branch in await service.goneBranches(in: repository) {
+                do {
+                    try await service.deleteBranch(branch, in: repository)
+                    branches.append(branch + " (" + repository.lastPathComponent + ")")
+                } catch {
+                    RunaLog.logger("worktrees").error("Branch stays: \(error.localizedDescription, privacy: .private)")
+                }
+            }
+        }
+        guard !removed.isEmpty || !branches.isEmpty else { return }
+        tidied.worktrees += removed
+        tidied.branches += branches
+        await afterChange()
+    }
+
+    /// Looks at each worktree again before it goes: what is not finished anymore stays.
+    func removeEach(_ records: [WorktreeRecord], now: Date) async -> (removed: [String], stayed: [String]) {
+        var removed: [String] = []
+        var stayed: [String] = []
+        for record in records {
+            do {
+                guard await isFinished(record, now: now) else { throw WorktreeError.changedMeanwhile }
+                // Without `--force`: git checks once more for files that came meanwhile.
+                try await service.remove(record)
+                forget(record)
+                removed.append(record.branch)
+            } catch {
+                RunaLog.logger("worktrees").error("Cleanup failed: \(error.localizedDescription, privacy: .private)")
+                stayed.append(record.branch)
+            }
+        }
+        return (removed, stayed)
     }
 }

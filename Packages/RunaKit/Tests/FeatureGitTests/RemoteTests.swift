@@ -47,6 +47,30 @@ extension GitServiceTests {
         #expect(model.errorMessage == nil && model.running == nil)
         guard case .failed = await model.lastLook(of: clone) else { throw GitError.failed(message: "no failure") }
     }
+
+    /// Without `--prune`, git never marks a branch that the server deleted as gone, and the cleanup finds nothing.
+    @Test func aFetchForgetsTheBranchesThatTheServerDeleted() async throws {
+        let origin = try await repository()
+        defer { try? FileManager.default.removeItem(at: origin) }
+        try write("one\n", "a.md", in: origin)
+        try await commitAll("Start", in: origin)
+        try await git.write(["branch", "feature"], in: origin)
+        let clone = origin.deletingLastPathComponent().appending(
+            path: origin.lastPathComponent + "-pruned", directoryHint: .isDirectory)
+        defer { try? FileManager.default.removeItem(at: clone) }
+        try await git.write(["clone", "-q", origin.path, clone.path], in: origin)
+        try await git.write(["branch", "-q", "--track", "feature", "origin/feature"], in: clone)
+        try await git.write(["branch", "-q", "-D", "feature"], in: origin)
+
+        try await service.fetch(in: clone)
+        let track = try await git.read(["for-each-ref", "--format=%(upstream:track)", "refs/heads/feature"], in: clone)
+        #expect(track.contains("[gone]"))
+        // A commit on it after the merge is not pushed: Runa offers to publish the branch again.
+        try await git.write(["switch", "-q", "feature"], in: clone)
+        try write("more\n", "a.md", in: clone)
+        try await commitAll("More", in: clone)
+        #expect(try await service.status(of: clone).upstream == nil)
+    }
 }
 
 struct ChangeStateTests {

@@ -67,12 +67,13 @@ public struct GitService: RepositoryStatusProviding {
         try await git.write(["pull", "--rebase"] + (autostash ? ["--autostash"] : ["--no-autostash"]), in: root)
     }
 
-    /// Reads the state of the server. Branches and files of the user stay as they are.
+    /// Reads the state of the server. Branches and files of the user stay as they are. `--prune` drops the copies of
+    /// branches that the server deleted, so that git can mark a branch whose upstream is gone.
     /// - Parameter isQuiet: nobody asked for it, so nothing may ask the user for a password.
     public func fetch(in root: URL, isQuiet: Bool = false) async throws {
         guard try await !git.read(["remote"], in: root).isEmpty else { return }
         try await git.write(
-            ["fetch", "--quiet"] + (isQuiet ? ["--no-auto-maintenance"] : []), in: root,
+            ["fetch", "--quiet", "--prune"] + (isQuiet ? ["--no-auto-maintenance"] : []), in: root,
             environment: isQuiet ? ["SSH_ASKPASS_REQUIRE": "never", "GCM_INTERACTIVE": "never"] : [:])
     }
 
