@@ -1,16 +1,25 @@
 #!/usr/bin/env bash
 # Publishes the DMG built by scripts/release.sh as a GitHub Release (tag v<version>), with notes listing the
-# commits since the previous release. Run it only when you want colleagues to get this version.
+# changes since the previous release. Run it only when you want colleagues to get this version.
 #
 #   scripts/release.sh && scripts/publish.sh            # build, then publish
 #   scripts/publish.sh --draft                          # create a draft release to review on GitHub first
+#   scripts/publish.sh --changes changes.md             # use this list of changes instead of the commit subjects
 #
 # Download link for others: https://github.com/mduu/runa/releases/latest
 set -euo pipefail
 cd "$(dirname "$0")/.."
 
 DRAFT=()
-[[ "${1:-}" == "--draft" ]] && DRAFT=(--draft)
+CHANGES=""
+while [[ $# -gt 0 ]]; do
+  case "$1" in
+    --draft) DRAFT=(--draft); shift ;;
+    --changes) CHANGES="${2:?--changes needs a file}"; shift 2 ;;
+    *) echo "Unknown option: $1" >&2; exit 1 ;;
+  esac
+done
+[[ -z "$CHANGES" || -s "$CHANGES" ]] || { echo "$CHANGES is missing or empty." >&2; exit 1; }
 
 DMG=$(ls .build/release/Runa-*.dmg 2>/dev/null | head -1 || true)
 [[ -n "$DMG" ]] || { echo "No DMG in .build/release — run scripts/release.sh first." >&2; exit 1; }
@@ -43,13 +52,17 @@ trap 'rm -f "$NOTES"' EXIT
   if [[ -n "$PREVIOUS" ]]; then
     echo "## Changes since $PREVIOUS"
     echo
-    # Only what changes the app: no version bumps, and no commit that changes only docs (README, specs, pictures).
-    for commit in $(git log --no-merges --format=%H "$RANGE"); do
-      if git diff-tree --no-commit-id --name-only -r "$commit" |
-        grep -q -v -E '^(README\.md|specs/|docs/|assets/|.*\.md$)'; then
-        git log -1 --format='- %s' "$commit"
-      fi
-    done | grep -v -E '^- Bump (version|build number)' || true
+    if [[ -n "$CHANGES" ]]; then
+      cat "$CHANGES"
+    else
+      # Only what changes the app: no version bumps, and no commit that changes only docs (README, specs, pictures).
+      for commit in $(git log --no-merges --format=%H "$RANGE"); do
+        if git diff-tree --no-commit-id --name-only -r "$commit" |
+          grep -q -v -E '^(README\.md|specs/|docs/|assets/|.*\.md$)'; then
+          git log -1 --format='- %s' "$commit"
+        fi
+      done | grep -v -E '^- Bump (version|build number)' || true
+    fi
   else
     echo "First published release. See the [README](https://github.com/mduu/runa#readme) for what Runa does."
   fi
