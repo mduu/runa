@@ -223,3 +223,11 @@ Layout per screen setup (2026-12-21, on request of the product owner, as in Sylv
 - **Two details of AppKit that Apple does not document:** the key of the sidebar width and the split views that SwiftUI makes. Check both with each new major release of macOS (last checked on macOS 27.3). Without the split views, Runa logs an error and keeps the widths.
 - **The timing rules stay in the app target without tests** (`DisplaySetupMonitor`): they are glue to AppKit's notifications and windows, taken over from Sylvra. An error there changes only the layout.
 - **The inspector of the main window opens as it was in this setup.** Before, it was always closed at the start. A window of a file keeps its own frame and opens without the inspector.
+
+The `runa` command (2026-12-22, on request of the product owner):
+
+- **A shell script in the bundle and a URL scheme**, not a compiled tool as in Sylvra. The command only tells the app what to show, and `open` does that without a second program to sign.
+- **The command only shows.** It has no option for an order, a git action or a writing tool: orders come only from what the user typed (product rule 9).
+- **No menu item installs the command yet.** The README gives the `ln -s` line. A link in `/usr/local/bin` can need the administrator's password.
+- **A name wins over a line.** If a file with the name `a.md:12` exists, Runa opens this file. Only without such a file, `:12` is a line.
+- **Not tested: the start of Runa by the command.** The check used a running test copy. The start goes through the same `OpenRequest`.

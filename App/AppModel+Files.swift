@@ -64,13 +64,16 @@ extension AppModel {
             NSWorkspace.shared.activateFileViewerSelecting([link.file])
             return
         }
-        Task {
-            await open(link.file)
-            let url = link.file.canonical
-            guard let line = link.line, let shown = openDocuments.first(where: { $0.document?.url.canonical == url })
-            else { return }
-            shown.scroll(toLine: max(0, line - 1))
-        }
+        Task { await open(OpenRequest(file: link.file, line: link.line)) }
+    }
+
+    /// What Finder, the `runa` command or a path in the terminal asks for.
+    func open(_ request: OpenRequest) async {
+        await open(request.file, heading: request.heading)
+        let url = request.file.canonical
+        guard let line = request.line, let shown = openDocuments.first(where: { $0.document?.url.canonical == url })
+        else { return }
+        shown.scroll(toLine: max(0, line - 1))
     }
 
     private func isInLibrary(_ url: URL) async -> Bool {

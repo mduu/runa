@@ -213,6 +213,14 @@ A file that does not lie in one of the user's folders opens in a window of its o
 - **Closing** saves first. If the text cannot be saved (§6.6), the window comes back with its banner. An order that runs for the file stops, and its terminal tabs end.
 - **More than one editor**: each document has its own names for the engine's notifications (`EditorLink`), so a command never reaches the editor of another window.
 
+### 6.9 The `runa` command
+
+Other programs show a folder or a file in Runa with the command `runa` (`App/CommandLine/runa`, in the bundle at `Contents/Resources/runa`).
+
+- **A shell script**, no second program: it makes the path absolute and opens `runa://open?path=…&line=…&heading=…` with the app that contains it. Runa needs no server and no open port for this.
+- **`OpenRequest`** (`RunaCore`) reads this URL and file URLs. Finder, the command and a path in the terminal (§12) then go the same way (`AppModel.open`).
+- **What the command can do**: `runa <folder>` adds the folder, `runa <file>` opens the file, `<file>:<line>` and `<file>#<anchor>` go to a line or a heading. It can do nothing else.
+
 ## 7. Diagrams (`FeatureDiagrams`)
 
 - **Protocol** in `RunaCore`: `DiagramRendering.render(_ request: DiagramRequest) async throws -> RenderedDiagram`. Mermaid is the first kind; others can follow behind the same protocol.
@@ -445,6 +453,7 @@ A small `Activity` model in `RunaCore` and an indicator in the toolbar (`DesignS
 
 - **No telemetry**, no analytics. The only network request of Runa's own is the update check against GitHub Releases (can be turned off). Git talks to remotes on a click, and for the look at the servers (§9, can be turned off). **Claude**: a writing tool, a question or an order sends the text involved to the model through the user's own CLI, only when the user started it; nothing is sent in the background.
 - **Markdown is untrusted content** (a cloned repository). It is drawn as native text; raw HTML is drawn from a fixed list of tags, without scripts and without a web view (§6.5). Links open only for `http`, `https` and `mailto`, with the target visible before the click. Local images come from inside the folders only.
+- **The URL scheme `runa`** is untrusted: each program and each web page can open such a URL. It can only show a folder or a Markdown file that exists (§6.9). It never starts an order, a git action or a program.
 - **The diagram web view** cannot reach the network and gets its input as data (§7).
 - **Processes** start with argument arrays; file and branch names never become part of a shell string; paths follow `--`.
 - **Logs** (`Logger`, OSLog) never contain document text.

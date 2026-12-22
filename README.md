@@ -141,6 +141,18 @@ The terminal starts in the current worktree. ⌘-click a path to open the file a
 
 Runa can be the default app for `.md` files. A file outside your folders opens in a simple window, with Claude and a terminal at the place of the file.
 
+## From the command line
+
+Runa contains the command `runa`. It shows a folder or a Markdown file in Runa, also from a script or from Claude Code.
+
+```bash
+ln -s /Applications/Runa.app/Contents/Resources/runa /usr/local/bin/runa   # one time
+
+runa .                     # add the folder to Runa
+runa specs/ux.md:120       # open the file at line 120
+runa 'README.md#install'   # open the file at a heading
+```
+
 ## Rules that Runa follows
 
 - Runa does not reformat Markdown. If you change one word, `git diff` shows one word.

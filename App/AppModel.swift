@@ -143,7 +143,7 @@ final class AppModel: DocumentWindow {
     func start(_ urls: [URL]) async {
         let urls = urls + launchURLs
         if urls.isEmpty { windows.main() }
-        for url in urls { await open(url) }
+        for request in urls.compactMap(OpenRequest.init) { await open(request) }
         if files.isEmpty {
             windows.main()
             await showLastDocument()
