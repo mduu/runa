@@ -220,6 +220,8 @@ Other programs show a folder or a file in Runa with the command `runa` (`App/Com
 - **A shell script**, no second program: it makes the path absolute and opens `runa://open?path=…&line=…&heading=…` with the app that contains it. Runa needs no server and no open port for this.
 - **`OpenRequest`** (`RunaCore`) reads this URL and file URLs. Finder, the command and a path in the terminal (§12) then go the same way (`AppModel.open`).
 - **What the command can do**: `runa <folder>` adds the folder, `runa <file>` opens the file, `<file>:<line>` and `<file>#<anchor>` go to a line or a heading. It can do nothing else.
+- **The skill `runa-show`** (`ClaudeSkillInstaller` in `FeatureClaude`) tells a Claude Code session in each repository how to use the command, with each argument. Runa writes `~/.claude/skills/runa-show/SKILL.md` only when the user installs or updates the skill in the settings. The skill contains the path of the command in this copy of Runa.
+- **A different skill after an update of Runa**: the installed text is not the text that this Runa writes. Runa then asks one time at the start to update it (`ClaudeSkillUpdate`). After `Later`, Runa asks again only for a different skill. Without an installed skill, Runa does not ask.
 
 ## 7. Diagrams (`FeatureDiagrams`)
 

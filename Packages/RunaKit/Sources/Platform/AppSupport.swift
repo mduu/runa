@@ -11,11 +11,15 @@ public enum RunaLog {
 /// Runa's own folder. Nothing of Runa's lies in a user's folder.
 public enum AppSupport {
     public static var directory: URL {
-        // Tests and screenshots use a folder of their own.
-        if let path = ProcessInfo.processInfo.environment["RUNA_SUPPORT_DIRECTORY"], !path.isEmpty {
-            return URL(fileURLWithPath: path, isDirectory: true)
+        testDirectory ?? URL.applicationSupportDirectory.appending(path: "Runa", directoryHint: .isDirectory)
+    }
+
+    /// Tests and screenshots use a folder of their own.
+    public static var testDirectory: URL? {
+        guard let path = ProcessInfo.processInfo.environment["RUNA_SUPPORT_DIRECTORY"], !path.isEmpty else {
+            return nil
         }
-        return URL.applicationSupportDirectory.appending(path: "Runa", directoryHint: .isDirectory)
+        return URL(fileURLWithPath: path, isDirectory: true)
     }
 }
 

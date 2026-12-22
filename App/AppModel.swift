@@ -150,6 +150,7 @@ final class AppModel: DocumentWindow {
         }
         presentLaunchViews()
         updates.startAutomaticChecks()
+        await offerSkillUpdate()
     }
 
     /// Reads the folders and their worktrees, once. Runa does this only when it needs them.

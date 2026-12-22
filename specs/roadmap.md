@@ -231,3 +231,6 @@ The `runa` command (2026-12-22, on request of the product owner):
 - **No menu item installs the command yet.** The README gives the `ln -s` line. A link in `/usr/local/bin` can need the administrator's password.
 - **A name wins over a line.** If a file with the name `a.md:12` exists, Runa opens this file. Only without such a file, `:12` is a line.
 - **Not tested: the start of Runa by the command.** The check used a running test copy. The start goes through the same `OpenRequest`.
+- **The skill `runa-show` is installed by the user**, as in Sylvra: *Settings → Claude → Use from Claude Code*. It lies in `~/.claude/skills`, which is the folder of Claude Code, not a folder of the user's documents (product rule 2). Runa writes there only on a click.
+- **Runa asks with an alert of the app, not of a window**, to update a skill that is out of date. Runa can start with only a window of a file, so no window is sure to exist.
+- **Tests and screenshots write the skill into their own folder** (`RUNA_SUPPORT_DIRECTORY`), never into `~/.claude`.

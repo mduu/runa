@@ -97,6 +97,7 @@ struct SettingsView: View {
             Text("Runa uses your local Claude Code with its own login. It can change Markdown files only.")
                 .foregroundStyle(.secondary)
         }
+        if let installer = AppModel.skillInstaller { SkillSection(installer: installer) }
     }
 
     private var models: some View {

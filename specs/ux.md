@@ -251,7 +251,7 @@ One window, few panes:
 
 - **General**: appearance; open documents in *Live Preview* or *Source*; open documents locked (off by default); *Markdown files open with* `Use Runa`, with the name of the app that opens them now; terminal app.
 - **Text**: font, size, code font, reading column width.
-- **Claude**: found CLI and login state, the model for the chat (Opus) and the one to rewrite text and for commit messages (Sonnet), answer language, what an order may touch (shown, not editable in V1).
+- **Claude**: found CLI and login state, the model for the chat (Opus) and the one to rewrite text and for commit messages (Sonnet), answer language, what an order may touch (shown, not editable in V1). *Use from Claude Code*: the path of the `runa` command, and the skill `runa-show` with its state (*Not installed*, *Installed*, *Out of date*) and `Install` / `Update` · `Remove`. If the installed skill is out of date after an update of Runa, Runa asks one time at the start: `Update` · `Later`.
 - **Worktrees**: *Tidy up by itself* (off: Runa asks first); where Runa keeps its own; the default for *Where Changes Go*; the list of Runa's worktrees, with buttons to look for finished ones and to remove them.
 - **Terminal**: shell, font size, Option key as Meta, external terminal app (also one that is not in the list).
 - **Updates** (in *General*): look for updates once a day. *Runa → Check for Updates…* looks at once.

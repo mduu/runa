@@ -153,6 +153,8 @@ runa specs/ux.md:120       # open the file at line 120
 runa 'README.md#install'   # open the file at a heading
 ```
 
+Claude Code can use the command too. Install the skill `runa-show` in *Settings → Claude*. Then ask Claude Code in a repository: "Show me this in Runa."
+
 ## Rules that Runa follows
 
 - Runa does not reformat Markdown. If you change one word, `git diff` shows one word.
