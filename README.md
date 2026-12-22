@@ -146,7 +146,8 @@ Runa can be the default app for `.md` files. A file outside your folders opens i
 Runa contains the command `runa`. It shows a folder or a Markdown file in Runa, also from a script or from Claude Code.
 
 ```bash
-ln -s /Applications/Runa.app/Contents/Resources/runa /usr/local/bin/runa   # one time
+sudo mkdir -p /usr/local/bin   # one time, with your password
+sudo ln -s /Applications/Runa.app/Contents/Resources/runa /usr/local/bin/runa
 
 runa .                     # add the folder to Runa
 runa specs/ux.md:120       # open the file at line 120
@@ -158,7 +159,7 @@ Claude Code can use the command too. Install the skill `runa-show` in *Settings 
 ## Rules that Runa follows
 
 - Runa does not reformat Markdown. If you change one word, `git diff` shows one word.
-- Runa writes only the Markdown files that you edit or create, or that you let Claude change. Its own data is in `~/Library/Application Support/Runa`.
+- Runa writes only the Markdown files that you edit or create, or that you let Claude change. Its own data is in `~/Library/Application Support/Runa`. One exception: when you install the skill for Claude Code in the settings, Runa writes it to `~/.claude/skills/runa-show`.
 - If a file changes on disk while you edit it, Runa keeps both versions and asks you.
 - Runa does not commit, pull, push or merge by itself. It asks before it makes or removes a worktree, unless you switch on *Tidy up by itself* in the settings.
 

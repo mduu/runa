@@ -7,6 +7,8 @@
 #   runa specs/ux.md:120    open the file at line 120
 #   runa 'README.md#install'  open the file at the heading with this anchor
 set -eu
+# With CDPATH, `cd` can go to a different folder and print its path.
+unset CDPATH
 
 usage() {
   sed -n '2,8p' "$0" | sed 's/^# \{0,1\}//'
@@ -29,42 +31,53 @@ esac
 
 absolute() {
   if [ -d "$1" ]; then
-    (cd "$1" && pwd)
+    (cd -- "$1" && pwd)
   else
-    echo "$(cd "$(dirname "$1")" && pwd)/$(basename "$1")"
+    printf '%s\n' "$(cd -- "$(dirname -- "$1")" && pwd)/$(basename -- "$1")"
   fi
 }
 
 # Each byte as %XX: a path can contain each character.
 encoded() {
-  printf '%s' "$1" | od -An -tx1 | tr -d ' \n' | sed 's/\(..\)/%\1/g'
+  printf '%s' "$1" | od -An -v -tx1 | tr -d ' \n' | sed 's/\(..\)/%\1/g'
 }
+
+for argument in "$@"; do
+  case $argument in
+    -h | --help) usage; exit 0 ;;
+  esac
+done
 
 [ $# -gt 0 ] || exec open -a "$app"
 
 status=0
 for argument in "$@"; do
-  case $argument in
-    -h | --help) usage; exit 0 ;;
-  esac
   path=$argument
   extra=""
   if [ ! -e "$path" ]; then
     # A file name can contain `:` and `#`. Runa reads them as a line or a heading only when no such file exists.
     line=${argument##*:}
-    case $argument in
-      *"#"?*) path=${argument%%#*}; extra="&heading=$(encoded "${argument#*#}")" ;;
-      *:*)
-        case $line in
-          "" | *[!0-9]*) ;;
-          *) path=${argument%:*}; extra="&line=$line" ;;
+    case $line in
+      "$argument" | "" | *[!0-9]*)
+        case $argument in
+          *"#"?*) path=${argument%#*}; extra="&heading=$(encoded "${argument##*#}")" ;;
         esac ;;
+      *) path=${argument%:*}; extra="&line=$line" ;;
     esac
   fi
   if [ ! -e "$path" ]; then
     echo "runa: no such file or folder: $argument" >&2
     status=1
     continue
+  fi
+  if [ ! -d "$path" ]; then
+    case $(printf '%s' "$path" | tr '[:upper:]' '[:lower:]') in
+      *.md | *.markdown) ;;
+      *)
+        echo "runa: not a Markdown file: $path" >&2
+        status=1
+        continue ;;
+    esac
   fi
   open -a "$app" "runa://open?path=$(encoded "$(absolute "$path")")$extra"
 done

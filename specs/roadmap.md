@@ -229,8 +229,18 @@ The `runa` command (2026-12-22, on request of the product owner):
 - **A shell script in the bundle and a URL scheme**, not a compiled tool as in Sylvra. The command only tells the app what to show, and `open` does that without a second program to sign.
 - **The command only shows.** It has no option for an order, a git action or a writing tool: orders come only from what the user typed (product rule 9).
 - **No menu item installs the command yet.** The README gives the `ln -s` line. A link in `/usr/local/bin` can need the administrator's password.
-- **A name wins over a line.** If a file with the name `a.md:12` exists, Runa opens this file. Only without such a file, `:12` is a line.
+- **A name wins over a line and a heading.** If a folder with the name `notes:12` or a file with the name `b#c.md` exists, Runa opens it. Only without such a name, `:12` is a line and `#c.md` is a heading.
 - **Not tested: the start of Runa by the command.** The check used a running test copy. The start goes through the same `OpenRequest`.
 - **The skill `runa-show` is installed by the user**, as in Sylvra: *Settings → Claude → Use from Claude Code*. It lies in `~/.claude/skills`, which is the folder of Claude Code, not a folder of the user's documents (product rule 2). Runa writes there only on a click.
 - **Runa asks with an alert of the app, not of a window**, to update a skill that is out of date. Runa can start with only a window of a file, so no window is sure to exist.
 - **Tests and screenshots write the skill into their own folder** (`RUNA_SUPPORT_DIRECTORY`), never into `~/.claude`.
+- **Runa asks before it adds a folder from a `runa://` URL.** Also `runa .` in a terminal asks one time for a new folder: Runa cannot know who sent the URL.
+- **Runa asks to update the skill only at a start without a file or a folder.** The question must not lie in front of a file that the user asked for. The next plain start asks.
+- **`Remove` moves the skill to the Trash** (product rule 3): the user can have changed the file.
+- **The `runa` command has tests** (`RunaCommandTests`): they run the script with a fake `open` and read the URL with `OpenRequest`.
+- **Runa's questions as alerts do not stop its other work.** `runModal()` in a job of the main actor stops saving and the chat until the answer. `NSAlert.answer()` lets the run loop start the alert. Requests of other programs to open something wait in one line (`AppModel.open(later:)`), so only one question shows at a time.
+- **In a linked worktree, the question shows the main worktree**, because Runa adds the main worktree. Runa reads it from the `.git` file, without a git call.
+- **An update of the skill moves a different installed skill to the Trash first.** Runa cannot know if the user changed it.
+- **Runa remembers the last 8 skills that it asked to update.** Two copies of Runa (in `/Applications` and a build) have different skills and must not ask in turns.
+- **`--help` wins over each other argument**: the command then opens nothing.
+- **Product rule 2 names the skill as the one exception**, as the README does.

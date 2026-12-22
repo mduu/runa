@@ -4,7 +4,7 @@ import SwiftUI
 /// The settings for the `runa` command and its Claude Code skill.
 struct SkillSection: View {
     let installer: ClaudeSkillInstaller
-    @State private var status = ClaudeSkillInstaller.Status.notInstalled
+    @State private var status: ClaudeSkillInstaller.Status?
     @State private var failure: String?
 
     var body: some View {
@@ -15,10 +15,12 @@ struct SkillSection: View {
             }
             LabeledContent("Claude Code skill") {
                 HStack(spacing: 8) {
-                    Text(statusText).foregroundStyle(.secondary)
-                    Button(installTitle) { change { try installer.install() } }
-                    if status != .notInstalled {
-                        Button("Remove") { change { try installer.uninstall() } }
+                    if let status {
+                        Text(statusText(status)).foregroundStyle(.secondary)
+                        Button(installTitle(status)) { change { try $0.install() } }
+                        if status != .notInstalled {
+                            Button("Remove") { change { try $0.uninstall() } }
+                        }
                     }
                 }
             }
@@ -32,10 +34,10 @@ struct SkillSection: View {
                 Runa writes the skill to ~/.claude/skills/runa-show. The command only shows a folder or a file.
                 """)
         }
-        .onAppear { status = installer.status }
+        .task { status = await Task.detached { [installer] in installer.status }.value }
     }
 
-    private var installTitle: LocalizedStringKey {
+    private func installTitle(_ status: ClaudeSkillInstaller.Status) -> LocalizedStringKey {
         switch status {
         case .notInstalled: "Install"
         case .installed: "Install Again"
@@ -43,7 +45,7 @@ struct SkillSection: View {
         }
     }
 
-    private var statusText: String {
+    private func statusText(_ status: ClaudeSkillInstaller.Status) -> String {
         switch status {
         case .notInstalled: String(localized: "Not installed")
         case .installed: String(localized: "Installed")
@@ -51,13 +53,18 @@ struct SkillSection: View {
         }
     }
 
-    private func change(_ action: () throws -> Void) {
-        do {
-            try action()
-            failure = nil
-        } catch {
-            failure = error.localizedDescription
+    private func change(_ action: @escaping @Sendable (ClaudeSkillInstaller) throws -> Void) {
+        Task {
+            let (new, message) = await Task.detached { [installer] in
+                do {
+                    try action(installer)
+                    return (installer.status, String?.none)
+                } catch {
+                    return (installer.status, error.localizedDescription)
+                }
+            }.value
+            status = new
+            failure = message
         }
-        status = installer.status
     }
 }

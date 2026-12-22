@@ -10,11 +10,13 @@ struct ClaudeSkillInstallerTests {
     private func installer(_ command: String = "/Applications/Runa.app/Contents/Resources/runa")
         -> ClaudeSkillInstaller
     {
-        ClaudeSkillInstaller(command: URL(fileURLWithPath: command), skillsDirectory: skills)
+        ClaudeSkillInstaller(
+            command: URL(fileURLWithPath: command), skillsDirectory: skills,
+            remove: { try FileManager.default.removeItem(at: $0) })
     }
 
-    private func update(_ installer: ClaudeSkillInstaller) -> ClaudeSkillUpdate {
-        ClaudeSkillUpdate(installer: installer, defaults: UserDefaults(suiteName: suite) ?? .standard)
+    private func update(_ installer: ClaudeSkillInstaller) throws -> ClaudeSkillUpdate {
+        ClaudeSkillUpdate(installer: installer, defaults: try #require(UserDefaults(suiteName: suite)))
     }
 
     private func cleanUp() {
@@ -42,29 +44,70 @@ struct ClaudeSkillInstallerTests {
     @Test func theSkillNamesTheCommandOfThisRunaAndItsArguments() {
         let skill = ClaudeSkillInstaller.skill(command: "/Applications/Runa.app/Contents/Resources/runa")
         #expect(skill.hasPrefix("---\nname: runa-show\ndescription: "))
-        #expect(skill.contains("\"/Applications/Runa.app/Contents/Resources/runa\" <argument>…"))
+        #expect(skill.contains("'/Applications/Runa.app/Contents/Resources/runa' <argument>…"))
         #expect(skill.contains("| `<file>:<line>` |"))
         #expect(skill.contains("| `<file>#<anchor>` |"))
         #expect(skill.hasSuffix("```\n"))
+    }
+
+    @Test func aPathWithShellCharactersStaysOneWord() {
+        let skill = ClaudeSkillInstaller.skill(command: "/Users/it's \"$HOME\" `x`/Runa.app/Contents/Resources/runa")
+        #expect(skill.contains("runa='/Users/it'\\''s \"$HOME\" `x`/Runa.app/Contents/Resources/runa'\n"))
     }
 
     @Test func asksOneTimeForASkillThatIsOutOfDate() async throws {
         defer { cleanUp() }
         try installer("/Old/Runa.app/Contents/Resources/runa").install()
         let current = installer()
-        #expect(await update(current).shouldAsk())
+        #expect(try await update(current).shouldAsk())
         // The user said "Later": the next start does not ask again for the same skill.
-        #expect(await !update(current).shouldAsk())
+        #expect(try await !update(current).shouldAsk())
         #expect(current.status == .outdated)
         // A different skill (a later version, or the app moved): Runa asks again.
-        #expect(await update(installer("/Users/me/Apps/Runa.app/Contents/Resources/runa")).shouldAsk())
+        #expect(try await update(installer("/Users/me/Apps/Runa.app/Contents/Resources/runa")).shouldAsk())
+    }
+
+    @Test func twoCopiesOfRunaDoNotAskInTurns() async throws {
+        defer { cleanUp() }
+        try installer("/Old/Runa.app/Contents/Resources/runa").install()
+        let build = installer("/Users/me/Build/Runa.app/Contents/Resources/runa")
+        #expect(try await update(installer()).shouldAsk())
+        #expect(try await update(build).shouldAsk())
+        #expect(try await !update(installer()).shouldAsk())
+        #expect(try await !update(build).shouldAsk())
+    }
+
+    @Test func theAnswerOfRuna03StillCounts() async throws {
+        defer { cleanUp() }
+        try installer("/Old/Runa.app/Contents/Resources/runa").install()
+        let defaults = try #require(UserDefaults(suiteName: suite))
+        defaults.set(installer().fingerprint, forKey: ClaudeSkillUpdate.askedKey)
+        #expect(try await !update(installer()).shouldAsk())
+    }
+
+    @Test func anUpdateKeepsADifferentSkillForTheUser() throws {
+        defer { cleanUp() }
+        let kept = skills.appending(path: "kept.md")
+        let installer = ClaudeSkillInstaller(
+            command: URL(fileURLWithPath: "/Applications/Runa.app/Contents/Resources/runa"), skillsDirectory: skills,
+            remove: { [kept] in try FileManager.default.moveItem(at: $0, to: kept) })
+        try installer.install()
+        #expect(!FileManager.default.fileExists(atPath: kept.path))
+        try Data("my own skill".utf8).write(to: installer.skillFile)
+        try installer.install()
+        #expect(installer.status == .installed)
+        #expect(try String(contentsOf: kept, encoding: .utf8) == "my own skill")
+        // The same skill again: nothing to keep.
+        try FileManager.default.removeItem(at: kept)
+        try installer.install()
+        #expect(!FileManager.default.fileExists(atPath: kept.path))
     }
 
     @Test func doesNotAskWithoutASkillOrWithTheCurrentOne() async throws {
         defer { cleanUp() }
         let current = installer()
-        #expect(await !update(current).shouldAsk())
+        #expect(try await !update(current).shouldAsk())
         try current.install()
-        #expect(await !update(current).shouldAsk())
+        #expect(try await !update(current).shouldAsk())
     }
 }

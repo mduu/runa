@@ -23,19 +23,33 @@ extension AppModel {
         question.messageText = String(localized: "Update the Claude Code skill?")
         question.informativeText = String(
             localized: """
-                This version of Runa has a newer skill for Claude Code (runa-show). \
+                The installed skill (runa-show) is different from the skill of this copy of Runa. \
+                An update replaces the installed skill. \
                 You can also update it later: Settings → Claude → Use from Claude Code.
                 """)
         question.addButton(withTitle: String(localized: "Update"))
         question.addButton(withTitle: String(localized: "Later"))
-        guard question.runModal() == .alertFirstButtonReturn else { return }
+        guard await question.answer() == .alertFirstButtonReturn else { return }
         do {
-            try installer.install()
+            try await Task.detached { try installer.install() }.value
         } catch {
             let failure = NSAlert()
             failure.messageText = String(localized: "Runa could not update the skill")
             failure.informativeText = error.localizedDescription
-            failure.runModal()
+            _ = await failure.answer()
+        }
+    }
+}
+
+extension NSAlert {
+    /// Shows the alert and waits for the answer. `runModal()` in a job of the main actor stops each other job of
+    /// the main actor until the answer: saving, the chat, the next file. Here the run loop starts the alert, so the
+    /// main actor continues its work behind it.
+    func answer() async -> NSApplication.ModalResponse {
+        await withCheckedContinuation { continuation in
+            RunLoop.main.perform(inModes: [.common]) {
+                MainActor.assumeIsolated { continuation.resume(returning: self.runModal()) }
+            }
         }
     }
 }

@@ -66,7 +66,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         if waiting != nil {
             waiting? += urls
         } else {
-            Task { for request in urls.compactMap(OpenRequest.init) { await model.open(request) } }
+            model.open(later: urls)
         }
     }
 

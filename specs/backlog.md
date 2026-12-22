@@ -34,7 +34,6 @@ Ideas that are not scheduled. They come from writing the concept and are **not a
 
 ## macOS integration
 
-- **`runa://` links and a `runa` command**, so Sylvra, Mina and agents can open a file at a heading.
 - **Quick Look** for Markdown with Runa's rendering.
 - **Spotlight**: index the Markdown of the folders; opening a result selects it in Runa.
 - **Shortcuts / App Intents**: "Open spec", "Search specs".

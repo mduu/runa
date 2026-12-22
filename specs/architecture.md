@@ -219,9 +219,10 @@ Other programs show a folder or a file in Runa with the command `runa` (`App/Com
 
 - **A shell script**, no second program: it makes the path absolute and opens `runa://open?path=…&line=…&heading=…` with the app that contains it. Runa needs no server and no open port for this.
 - **`OpenRequest`** (`RunaCore`) reads this URL and file URLs. Finder, the command and a path in the terminal (§12) then go the same way (`AppModel.open`).
-- **What the command can do**: `runa <folder>` adds the folder, `runa <file>` opens the file, `<file>:<line>` and `<file>#<anchor>` go to a line or a heading. It can do nothing else.
+- **What the command can do**: `runa <folder>` adds the folder, `runa <file>` opens the file, `<file>:<line>` and `<file>#<anchor>` go to a line or a heading. It can do nothing else. For a path that does not exist or a file that is not Markdown, it prints an error and exits with 1.
+- **A new folder needs the user's yes.** For a folder from a `runa://` URL that is not in the library, Runa shows the path and asks first: Runa keeps a folder and starts git in it. A folder from Finder needs no question. A folder in a repository stands for the repository. Runa finds the nearest `.git` upward without a git call. For a linked worktree, Runa reads the main worktree from the `.git` file, because Runa adds the main worktree. The question shows the folder that Runa adds. Runa asks only if this folder is not known (`FolderToAdd` in `RunaCore`). The question does not stop Runa's other work, and Runa asks one question at a time.
 - **The skill `runa-show`** (`ClaudeSkillInstaller` in `FeatureClaude`) tells a Claude Code session in each repository how to use the command, with each argument. Runa writes `~/.claude/skills/runa-show/SKILL.md` only when the user installs or updates the skill in the settings. The skill contains the path of the command in this copy of Runa.
-- **A different skill after an update of Runa**: the installed text is not the text that this Runa writes. Runa then asks one time at the start to update it (`ClaudeSkillUpdate`). After `Later`, Runa asks again only for a different skill. Without an installed skill, Runa does not ask.
+- **A different skill after an update of Runa**: the installed text is not the text that this Runa writes. Runa then asks one time at the start to update it (`ClaudeSkillUpdate`). After `Later`, Runa asks again only for a different skill. Runa remembers the last 8 skills that it asked for, so two copies of Runa do not ask in turns. An update moves the installed skill to the Trash first. Without an installed skill, Runa does not ask.
 
 ## 7. Diagrams (`FeatureDiagrams`)
 
@@ -455,7 +456,7 @@ A small `Activity` model in `RunaCore` and an indicator in the toolbar (`DesignS
 
 - **No telemetry**, no analytics. The only network request of Runa's own is the update check against GitHub Releases (can be turned off). Git talks to remotes on a click, and for the look at the servers (§9, can be turned off). **Claude**: a writing tool, a question or an order sends the text involved to the model through the user's own CLI, only when the user started it; nothing is sent in the background.
 - **Markdown is untrusted content** (a cloned repository). It is drawn as native text; raw HTML is drawn from a fixed list of tags, without scripts and without a web view (§6.5). Links open only for `http`, `https` and `mailto`, with the target visible before the click. Local images come from inside the folders only.
-- **The URL scheme `runa`** is untrusted: each program and each web page can open such a URL. It can only show a folder or a Markdown file that exists (§6.9). It never starts an order, a git action or a program.
+- **The URL scheme `runa`** is untrusted: each program and each web page can open such a URL. It can only show a Markdown file that exists, or ask the user to add a folder (§6.9). It never starts an order, a git action or a program.
 - **The diagram web view** cannot reach the network and gets its input as data (§7).
 - **Processes** start with argument arrays; file and branch names never become part of a shell string; paths follow `--`.
 - **Logs** (`Logger`, OSLog) never contain document text.

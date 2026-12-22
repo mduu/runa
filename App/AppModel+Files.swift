@@ -69,11 +69,52 @@ extension AppModel {
 
     /// What Finder, the `runa` command or a path in the terminal asks for.
     func open(_ request: OpenRequest) async {
+        if request.isFromURL, let folder = await newFolder(for: request.file), await !confirmsNewFolder(folder) {
+            return
+        }
         await open(request.file, heading: request.heading)
         let url = request.file.canonical
         guard let line = request.line, let shown = openDocuments.first(where: { $0.document?.url.canonical == url })
         else { return }
         shown.scroll(toLine: max(0, line - 1))
+    }
+
+    /// The folder that Runa would add and does not have yet.
+    private func newFolder(for url: URL) async -> URL? {
+        let url = url.canonical
+        var isDirectory: ObjCBool = false
+        guard FileManager.default.fileExists(atPath: url.path, isDirectory: &isDirectory), isDirectory.boolValue
+        else { return nil }
+        let found = FolderToAdd.root(of: url) {
+            FileManager.default.fileExists(atPath: $0.appending(path: ".git").path)
+        }
+        // In a linked worktree `.git` is a small file. Its text names the main worktree, which Runa adds.
+        let gitFile = try? String(contentsOf: found.appending(path: ".git"), encoding: .utf8)
+        let root = FolderToAdd.mainWorktree(of: found, gitFile: gitFile)
+        if !library.folders.isEmpty { await startLibrary() }
+        let known = library.folders.map(\.url) + library.worktrees.values.flatMap { $0.map(\.url) }
+        return FolderToAdd.isNew(root, known: known.map(\.canonical)) ? root : nil
+    }
+
+    /// A `runa://` URL can come from each program and each web page. Runa keeps a folder and starts git in it, so
+    /// the user decides. No button is the default: Return in a different app must not say yes.
+    private func confirmsNewFolder(_ folder: URL) async -> Bool {
+        NSApp.activate()
+        let alert = NSAlert()
+        alert.messageText = String(localized: "Add this folder to Runa?")
+        alert.informativeText = folder.path
+        alert.addButton(withTitle: String(localized: "Add Folder")).keyEquivalent = ""
+        alert.addButton(withTitle: String(localized: "Cancel"))
+        return await alert.answer() == .alertFirstButtonReturn
+    }
+
+    /// What other programs ask Runa to open, one after the other: two questions must not lie on each other.
+    func open(later urls: [URL]) {
+        let earlier = opening
+        opening = Task {
+            await earlier?.value
+            for request in urls.compactMap(OpenRequest.init) { await open(request) }
+        }
     }
 
     private func isInLibrary(_ url: URL) async -> Bool {

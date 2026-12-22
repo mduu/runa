@@ -86,6 +86,8 @@ final class AppModel: DocumentWindow {
     /// Documents that are on their way into the main window.
     @ObservationIgnored var arriving = 0
     @ObservationIgnored private var libraryStart: Task<Void, Never>?
+    /// The last request of other programs to open something (`open(later:)`).
+    @ObservationIgnored var opening: Task<Void, Never>?
 
     struct CommitRoot: Identifiable {
         let url: URL
@@ -150,7 +152,8 @@ final class AppModel: DocumentWindow {
         }
         presentLaunchViews()
         updates.startAutomaticChecks()
-        await offerSkillUpdate()
+        // Not in front of a file that the user asked for.
+        if urls.isEmpty { await offerSkillUpdate() }
     }
 
     /// Reads the folders and their worktrees, once. Runa does this only when it needs them.
