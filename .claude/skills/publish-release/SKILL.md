@@ -14,4 +14,4 @@ Taken over from Sylvra. Publishing is outward-facing: only on the user's explici
    - Leave out version bumps and changes only to docs (README, specs, pictures), tests, lint or scripts.
    - Do not use internal names (types, files, modules).
 4. **Publish**: `scripts/publish.sh --changes <file>` — add `--draft` when the user wants to review it on GitHub first. It tags `v<version>`, pushes the tag and creates the release with install notes and the list. Without `--changes`, it lists the commit subjects.
-5. **Report** the release URL and the list of changes, and the download link: https://github.com/mduu/runa/releases/latest
+5. **Report** the release URL and the download link: https://github.com/mduu/runa/releases/latest. Then show the release notes exactly as they are on GitHub: read them with `gh release view v<version> --json body --jq .body`.
